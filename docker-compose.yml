@@ -1,0 +1,105 @@
+name: agent-relay
+
+x-app-env: &app-env
+  DATABASE_URL: postgresql://postgres:postgres@postgres:5432/agent_relay
+  TEMPORAL_ADDRESS: temporal:7233
+  PAYMENT_URL: http://payment:8090
+  TASK_QUEUE: agent-relay-orders
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: agent_relay
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d agent_relay"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  temporal:
+    image: temporalio/auto-setup:latest
+    environment:
+      DB: postgres12
+      DB_PORT: 5432
+      POSTGRES_USER: postgres
+      POSTGRES_PWD: postgres
+      POSTGRES_SEEDS: postgres
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:7233:7233"
+
+  temporal-ui:
+    image: temporalio/ui:latest
+    environment:
+      TEMPORAL_ADDRESS: temporal:7233
+      TEMPORAL_CORS_ORIGINS: http://localhost:3000
+    depends_on:
+      - temporal
+    ports:
+      - "127.0.0.1:8081:8080"
+
+  bootstrap:
+    build: .
+    command: ["python", "-m", "agent_relay.bootstrap"]
+    environment: *app-env
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  payment:
+    build: .
+    command: ["python", "-m", "agent_relay.payment_service", "--host", "0.0.0.0", "--port", "8090"]
+    environment: *app-env
+    depends_on:
+      bootstrap:
+        condition: service_completed_successfully
+    ports:
+      - "127.0.0.1:8090:8090"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://localhost:8090/healthz')",
+        ]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  worker:
+    build: .
+    command: ["agent-relay-worker"]
+    environment: *app-env
+    depends_on:
+      bootstrap:
+        condition: service_completed_successfully
+      payment:
+        condition: service_healthy
+      temporal:
+        condition: service_started
+
+  dashboard:
+    build: .
+    command: ["agent-relay-dashboard", "--host", "0.0.0.0", "--port", "8080"]
+    environment: *app-env
+    depends_on:
+      bootstrap:
+        condition: service_completed_successfully
+      temporal:
+        condition: service_started
+    ports:
+      - "127.0.0.1:8080:8080"
+
+volumes:
+  pgdata:

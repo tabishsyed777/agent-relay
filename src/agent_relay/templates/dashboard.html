@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Agent Relay · Operations</title>
+  <style>
+    :root {
+      --bg: #f4f1ea;
+      --panel: #fffdf8;
+      --ink: #17211b;
+      --muted: #6c756e;
+      --line: #ded9cd;
+      --green: #16704a;
+      --green-soft: #e0f0e7;
+      --amber: #9a5b00;
+      --amber-soft: #fff0cf;
+      --red: #a52d2d;
+      --red-soft: #fbe3e0;
+      --blue: #245b8f;
+      --blue-soft: #e3edf7;
+      --shadow: 0 12px 35px rgba(24, 33, 27, .07);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at 10% 0%, #e6efe7 0, transparent 28rem),
+        radial-gradient(circle at 95% 4%, #f4e7ce 0, transparent 24rem),
+        var(--bg);
+      font: 14px/1.45 ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      min-height: 100vh;
+    }
+    .shell { max-width: 1320px; margin: 0 auto; padding: 36px 28px 64px; }
+    header { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; margin-bottom: 30px; }
+    .brand { display: flex; align-items: center; gap: 14px; }
+    .mark {
+      width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center;
+      background: var(--ink); color: #fffdf8; font-weight: 800; letter-spacing: -.05em; font-size: 19px;
+      box-shadow: 0 8px 18px rgba(23, 33, 27, .18);
+    }
+    h1 { font-size: 27px; line-height: 1; margin: 0 0 5px; letter-spacing: -.035em; }
+    .sub { color: var(--muted); margin: 0; }
+    .live { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: 12px; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); box-shadow: 0 0 0 5px var(--green-soft); }
+    .cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-bottom: 22px; }
+    .card {
+      background: rgba(255, 253, 248, .83); border: 1px solid var(--line); border-radius: 18px;
+      padding: 17px 19px; box-shadow: var(--shadow); backdrop-filter: blur(8px);
+    }
+    .card .label { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .1em; font-weight: 700; }
+    .card .value { font-size: 28px; letter-spacing: -.04em; font-weight: 750; margin-top: 5px; }
+    .card.attention .value { color: var(--amber); }
+    .card.complete .value { color: var(--green); }
+    .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 20px; box-shadow: var(--shadow); overflow: hidden; }
+    .panel-head { padding: 18px 22px; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; align-items: center; }
+    .panel-head h2 { margin: 0; font-size: 15px; letter-spacing: -.01em; }
+    .panel-head span { color: var(--muted); font-size: 12px; }
+    table { width: 100%; border-collapse: collapse; }
+    th { text-align: left; color: var(--muted); font-size: 10px; text-transform: uppercase; letter-spacing: .1em; padding: 13px 18px; border-bottom: 1px solid var(--line); }
+    td { padding: 17px 18px; border-bottom: 1px solid #ece8df; vertical-align: middle; }
+    tr:last-child td { border-bottom: 0; }
+    tr:hover td { background: #fbf9f3; }
+    .order { font-weight: 700; letter-spacing: -.01em; }
+    .customer { color: var(--muted); font-size: 12px; margin-top: 3px; }
+    .money { font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .steps { display: flex; gap: 4px; align-items: center; min-width: 300px; }
+    .step { display: flex; align-items: center; gap: 4px; }
+    .pip { width: 8px; height: 8px; border-radius: 50%; background: #d9d5cb; }
+    .step.done .pip { background: var(--green); }
+    .step.current .pip { background: var(--blue); box-shadow: 0 0 0 4px var(--blue-soft); }
+    .step.error .pip { background: var(--amber); box-shadow: 0 0 0 4px var(--amber-soft); }
+    .step .name { font-size: 10px; color: #9a9f99; white-space: nowrap; }
+    .step.done .name, .step.current .name { color: var(--ink); }
+    .step.error .name { color: var(--amber); font-weight: 700; }
+    .connector { width: 12px; height: 1px; background: #ddd8cd; }
+    .badge { display: inline-flex; align-items: center; gap: 6px; border-radius: 99px; padding: 5px 9px; font-size: 10px; font-weight: 750; letter-spacing: .055em; text-transform: uppercase; white-space: nowrap; }
+    .badge.RUNNING { background: var(--blue-soft); color: var(--blue); }
+    .badge.PENDING { background: #ece9e1; color: #646860; }
+    .badge.NEEDS_ATTENTION { background: var(--amber-soft); color: var(--amber); }
+    .badge.COMPLETED { background: var(--green-soft); color: var(--green); }
+    .badge.FAILED { background: var(--red-soft); color: var(--red); }
+    .err { color: var(--red); font-size: 11px; max-width: 250px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .muted { color: var(--muted); font-size: 11px; }
+    .resume {
+      appearance: none; border: 1px solid #b9a36f; color: #6d4b00; background: #fff8e6;
+      border-radius: 10px; padding: 8px 13px; font-weight: 750; font-size: 11px; cursor: pointer;
+      transition: transform .12s ease, box-shadow .12s ease;
+    }
+    .resume:hover { transform: translateY(-1px); box-shadow: 0 5px 13px rgba(154, 91, 0, .16); }
+    .resume:disabled { opacity: .35; cursor: not-allowed; transform: none; box-shadow: none; }
+    .empty { padding: 64px 20px; text-align: center; color: var(--muted); }
+    .empty strong { display: block; color: var(--ink); font-size: 16px; margin-bottom: 5px; }
+    .toast { position: fixed; right: 24px; bottom: 24px; background: var(--ink); color: white; border-radius: 12px; padding: 11px 15px; opacity: 0; transform: translateY(8px); transition: .2s ease; font-size: 12px; }
+    .toast.show { opacity: 1; transform: none; }
+    @media (max-width: 900px) {
+      .cards { grid-template-columns: repeat(2, 1fr); }
+      .panel { overflow-x: auto; }
+      table { min-width: 900px; }
+      header { align-items: flex-start; flex-direction: column; }
+    }
+  </style>
+</head>
+<body>
+<div class="shell">
+  <header>
+    <div class="brand">
+      <div class="mark">AR</div>
+      <div>
+        <h1>Agent Relay</h1>
+        <p class="sub">Durable order operations · resume without double billing</p>
+      </div>
+    </div>
+    <div class="live"><span class="dot"></span><span id="live-text">Live · refreshed every 3s</span></div>
+  </header>
+
+  <section class="cards">
+    <div class="card"><div class="label">Open orders</div><div class="value" id="metric-open">–</div></div>
+    <div class="card attention"><div class="label">Needs attention</div><div class="value" id="metric-attention">–</div></div>
+    <div class="card complete"><div class="label">Completed</div><div class="value" id="metric-complete">–</div></div>
+    <div class="card"><div class="label">Total tracked</div><div class="value" id="metric-total">–</div></div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head">
+      <h2>Order pipeline</h2>
+      <span id="updated">Loading…</span>
+    </div>
+    <table>
+      <thead>
+        <tr>
+          <th>Order</th>
+          <th>Amount</th>
+          <th>Step</th>
+          <th>Status</th>
+          <th>Error</th>
+          <th>Updated</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody id="rows">
+        <tr><td colspan="7" class="empty">Loading orders…</td></tr>
+      </tbody>
+    </table>
+  </section>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+  const STEPS = {{ steps | tojson }};
+  const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;"
+  }[c]));
+  const fmtMoney = (cents) => new Intl.NumberFormat("en-US", {
+    style: "currency", currency: "USD"
+  }).format((cents || 0) / 100);
+  const fmtTime = (value) => value ? new Date(value).toLocaleTimeString([], {
+    hour: "2-digit", minute: "2-digit", second: "2-digit"
+  }) : "–";
+
+  function stepRail(order) {
+    const current = STEPS.findIndex((s) => s.key === order.current_step);
+    return STEPS.map((step, i) => {
+      let cls = "";
+      if (order.status === "COMPLETED") cls = "done";
+      else if (i < current) cls = "done";
+      else if (i === current) cls = order.status === "NEEDS_ATTENTION" ? "error" : "current";
+      const connector = i < STEPS.length - 1 ? '<span class="connector"></span>' : "";
+      return `<span class="step ${cls}"><span class="pip"></span><span class="name">${esc(step.title)}</span></span>${connector}`;
+    }).join("");
+  }
+
+  function row(order) {
+    const canResume = order.status === "NEEDS_ATTENTION";
+    return `<tr>
+      <td><div class="order">${esc(order.order_id)}</div><div class="customer">${esc(order.customer_id)} · ${esc(order.sku)} × ${esc(order.quantity)}</div></td>
+      <td class="money">${fmtMoney(order.amount_cents)}</td>
+      <td><div class="steps">${stepRail(order)}</div></td>
+      <td><span class="badge ${esc(order.status)}">${esc(order.status.replaceAll("_", " "))}</span></td>
+      <td><div class="err" title="${esc(order.last_error || "")}">${order.last_error ? esc(order.last_error) : '<span class="muted">No errors</span>'}</div></td>
+      <td class="muted">${fmtTime(order.updated_at)}</td>
+      <td><button class="resume" data-order="${esc(order.order_id)}" ${canResume ? "" : "disabled"}>↻ Resume</button></td>
+    </tr>`;
+  }
+
+  async function load() {
+    try {
+      const response = await fetch("/api/orders", { cache: "no-store" });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const orders = await response.json();
+      const attention = orders.filter((o) => o.status === "NEEDS_ATTENTION").length;
+      const complete = orders.filter((o) => o.status === "COMPLETED").length;
+      document.getElementById("metric-attention").textContent = attention;
+      document.getElementById("metric-complete").textContent = complete;
+      document.getElementById("metric-total").textContent = orders.length;
+      document.getElementById("metric-open").textContent = orders.length - complete;
+      document.getElementById("rows").innerHTML = orders.length
+        ? orders.map(row).join("")
+        : `<tr><td colspan="7" class="empty"><strong>No orders yet</strong>Seed the demo orders to watch the relay run.</td></tr>`;
+      document.getElementById("updated").textContent = `Updated ${fmtTime(new Date().toISOString())}`;
+      document.querySelectorAll(".resume").forEach((button) => {
+        button.addEventListener("click", () => resume(button));
+      });
+    } catch (error) {
+      document.getElementById("live-text").textContent = `Offline · ${error.message}`;
+    }
+  }
+
+  async function resume(button) {
+    const orderId = button.dataset.order;
+    button.disabled = true;
+    button.textContent = "Resuming…";
+    try {
+      const response = await fetch(`/api/orders/${encodeURIComponent(orderId)}/resume`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ note: "Resumed from dashboard" })
+      });
+      const body = await response.json();
+      if (!response.ok) throw new Error(body.detail || `HTTP ${response.status}`);
+      toast(`Resume signal sent for ${orderId}`);
+    } catch (error) {
+      toast(`Could not resume: ${error.message}`);
+    }
+    await load();
+  }
+
+  let toastTimer;
+  function toast(message) {
+    const el = document.getElementById("toast");
+    el.textContent = message;
+    el.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove("show"), 3500);
+  }
+
+  load();
+  setInterval(load, 3000);
+</script>
+</body>
+</html>
