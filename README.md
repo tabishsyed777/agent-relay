@@ -1,5 +1,35 @@
 # Agent Relay
 
+<!-- LIVE_SITE_OVERVIEW:START -->
+## Live Demo & Web Showcase
+
+> **Live Site:** [https://tabishsyed777.github.io/agent-relay/](https://tabishsyed777.github.io/agent-relay/)  
+> *When systems fail, your business keeps moving.*
+
+This repository includes a self-contained, zero-build static web showcase published automatically to **GitHub Pages** from [`site/`](site/) via [`.github/workflows/pages.yml`](.github/workflows/pages.yml).
+
+### What's Inside the Live Page
+- **Interactive Experience:** 5-step order pipeline simulator with forced `SIGKILL` payment-window replay, operator resume console, and real `docs/chaos-report.md` recovery latencies across 11 checkpoints (100 failures, 0 duplicate charges, 5.43s median recovery).
+- **Architecture & Capabilities:** Animated end-to-end SVG pipeline diagram, core engineering guarantees, and intended buyer/user personas.
+- **Transparent Readiness & Quickstart:** Clear separation between verified local/benchmark evidence and remaining production milestones, plus copyable CLI setup commands.
+- **Production Frontend Standards:** Responsive desktop/tablet/mobile layout, `prefers-reduced-motion` support, light/dark readability, OpenGraph & Twitter Card metadata, canonical URL, inline SVG favicon, `robots.txt`, and optimized portrait loading (`loading="lazy"`, `decoding="async"`).
+- **Important Disclosure:** The GitHub Pages site runs entirely client-side as an interactive browser demo backed by real repository artifacts and rule models. Run the Python stack locally (see below) for full backend execution.
+
+### Deployment & Verification
+- **Source:** `site/index.html`, `site/assets/tabish-syed.jpg`, `site/robots.txt`, `site/.nojekyll`
+- **CI/CD:** `.github/workflows/pages.yml` deploys automatically on pushes to `main` touching `site/**` or the workflow file (`workflow_dispatch` supported).
+- **Manual Redeploy:** `gh workflow run pages.yml -R tabishsyed777/agent-relay --ref main`
+
+### About the Founder
+**Tabish Syed** — AI Agent Architect · Founder of Agent Relay  
+- **Phone:** [+91 78750 12501](tel:+917875012501)  
+- **Email:** [tabishsyed05@gmail.com](mailto:tabishsyed05@gmail.com?subject=Inquiry%20%E2%80%94%20Agent%20Relay)  
+- **LinkedIn:** [linkedin.com/in/tabish-syed-52970325b](https://www.linkedin.com/in/tabish-syed-52970325b/)
+
+---
+<!-- LIVE_SITE_OVERVIEW:END -->
+
+
 An order worker dies after a payment clears but before the order record changes. Should the next worker charge again? Agent Relay looks up the original receipt and resumes the order.
 
 **Python  ·  temporal  ·  postgresql**   |   Local prototype   |   [Tests](tests/)
