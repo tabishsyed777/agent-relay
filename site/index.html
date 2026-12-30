@@ -4,317 +4,703 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Agent Relay — Durable AI Workflow Recovery</title>
-  <meta name="description" content="When systems fail, your business keeps moving. Interactive replay of Agent Relay's 100-failure chaos benchmark using Temporal and PostgreSQL." />
+  <meta name="description" content="When systems fail, your business keeps moving. Zero duplicate charges across 100 forced worker SIGKILL failures." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <style>
     :root {
-      --bg: #070b0f;
-      --surface: #0d131a;
-      --surface-2: #131c26;
-      --border: #1b2836;
-      --border-hi: #293c52;
-      --text: #e6eef7;
-      --muted: #8a9cb2;
-      --dim: #5d7088;
       --accent: #22d3ee;
-      --accent-soft: rgba(34, 211, 238, 0.12);
-      --ok: #22c55e;
-      --ok-soft: rgba(34, 197, 94, 0.12);
-      --warn: #f59e0b;
-      --warn-soft: rgba(245, 158, 11, 0.12);
-      --err: #ef4444;
-      --err-soft: rgba(239, 68, 68, 0.12);
-      --font: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-      --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
-      --radius: 12px;
+      --accent-2: #0891b2;
+      --accent-ink: #031419;
+      --accent-soft: rgba(34,211,238,0.12);
+      --accent-border: rgba(34,211,238,0.28);
+      --glow-1: rgba(34,211,238,0.18);
+      --glow-2: rgba(6,182,212,0.12);
+      --glow-card: rgba(34,211,238,0.11);
     }
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    html, body { background: var(--bg); color: var(--text); font-family: var(--font); line-height: 1.5; -webkit-font-smoothing: antialiased; }
-    a { color: inherit; text-decoration: none; }
-    .suite-bar { border-bottom: 1px solid var(--border); background: #05080b; font-size: 12px; }
-    .suite-inner { max-width: 1280px; margin: 0 auto; padding: 8px 24px; display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
-    .suite-links { display: flex; gap: 14px; flex-wrap: wrap; }
-    .suite-links a { color: var(--muted); }
-    .suite-links a.active { color: var(--accent); font-weight: 600; }
-    .suite-label { color: var(--dim); font-family: var(--mono); font-size: 11px; text-transform: uppercase; letter-spacing: .06em; }
-    header.nav { position: sticky; top: 0; z-index: 20; background: rgba(7,11,15,.85); backdrop-filter: blur(12px); border-bottom: 1px solid var(--border); }
-    .nav-inner { max-width: 1280px; margin: 0 auto; padding: 14px 24px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
-    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 16px; }
-    .brand-mark { width: 28px; height: 28px; border-radius: 8px; background: linear-gradient(135deg, #22d3ee, #0891b2); display: grid; place-items: center; color: #041216; font-weight: 800; font-family: var(--mono); font-size: 13px; }
-    .nav-right { display: flex; align-items: center; gap: 10px; }
-    .pill { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px; font-size: 12px; border: 1px solid var(--border); background: var(--surface); color: var(--muted); }
-    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 8px 14px; border-radius: 8px; font-size: 13px; font-weight: 600; border: 1px solid var(--border-hi); background: var(--surface-2); color: var(--text); cursor: pointer; transition: all .15s; font-family: var(--font); }
-    .btn:hover { border-color: var(--accent); }
-    .btn-primary { background: var(--accent); color: #031318; border-color: var(--accent); }
-    .btn-primary:hover { background: #67e8f9; }
-    .btn-warn { background: var(--warn-soft); color: var(--warn); border-color: rgba(245,158,11,.35); }
-    .btn-err { background: var(--err-soft); color: var(--err); border-color: rgba(239,68,68,.35); }
-    .btn-sm { padding: 5px 10px; font-size: 12px; border-radius: 7px; }
-    .container { max-width: 1280px; margin: 0 auto; padding: 0 24px; }
-    .hero { padding: 48px 0 28px; display: grid; grid-template-columns: 1.25fr 0.75fr; gap: 28px; align-items: end; }
-    .eyebrow { display: inline-flex; font-family: var(--mono); font-size: 12px; color: var(--accent); background: var(--accent-soft); border: 1px solid rgba(34,211,238,.25); padding: 4px 10px; border-radius: 999px; margin-bottom: 14px; }
-    h1 { font-size: clamp(2rem, 4vw, 3.1rem); line-height: 1.08; letter-spacing: -0.03em; font-weight: 800; }
-    .hero p { color: var(--muted); font-size: 16px; margin-top: 14px; max-width: 620px; }
-    .hero-actions { display: flex; gap: 10px; margin-top: 22px; flex-wrap: wrap; }
-    .notice { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; font-size: 13px; color: var(--muted); }
-    .notice strong { color: var(--text); }
-    .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin: 20px 0 28px; }
-    .kpi { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px 18px; }
-    .kpi-label { font-size: 12px; color: var(--muted); display: flex; justify-content: space-between; }
-    .kpi-val { font-size: 26px; font-weight: 700; margin-top: 6px; font-family: var(--mono); }
-    .kpi-sub { font-size: 12px; color: var(--dim); margin-top: 4px; }
-    .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; margin-bottom: 18px; }
-    .card-title { font-size: 15px; font-weight: 700; margin-bottom: 4px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-    .card-desc { font-size: 13px; color: var(--muted); margin-bottom: 16px; }
-    .pipeline { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin: 16px 0; }
-    .stage {
-      background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 14px;
-      position: relative; transition: all .2s;
-    }
-    .stage.active { border-color: var(--accent); box-shadow: 0 0 0 1px rgba(34,211,238,.25); }
-    .stage.done { border-color: rgba(34,197,94,.45); background: rgba(34,197,94,.05); }
-    .stage.killed { border-color: var(--err); background: rgba(239,68,68,.08); }
-    .stage-num { font-family: var(--mono); font-size: 11px; color: var(--dim); }
-    .stage-name { font-weight: 700; font-size: 14px; margin-top: 4px; font-family: var(--mono); }
-    .stage-status { font-size: 12px; color: var(--muted); margin-top: 6px; }
-    .grid-2 { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 18px; }
-    .bar-row { display: grid; grid-template-columns: 245px 1fr 90px; gap: 10px; align-items: center; margin-bottom: 9px; font-size: 12px; }
-    .bar-track { height: 9px; background: var(--bg); border-radius: 999px; overflow: hidden; border: 1px solid var(--border); }
-    .bar-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, #0891b2, #22d3ee); }
-    .mono { font-family: var(--mono); font-size: 12px; }
-    .log { background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; font-family: var(--mono); font-size: 12px; max-height: 260px; overflow-y: auto; }
-    .log-line { padding: 4px 0; border-bottom: 1px solid rgba(27,40,54,.5); color: var(--muted); }
-    .log-line:last-child { border-bottom: none; }
-    .badge { display: inline-flex; padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; font-family: var(--mono); text-transform: uppercase; }
-    .badge-ok { background: var(--ok-soft); color: var(--ok); border: 1px solid rgba(34,197,94,.3); }
-    .badge-warn { background: var(--warn-soft); color: var(--warn); border: 1px solid rgba(245,158,11,.3); }
-    .badge-err { background: var(--err-soft); color: var(--err); border: 1px solid rgba(239,68,68,.3); }
-    table { width: 100%; border-collapse: collapse; font-size: 13px; }
-    th { text-align: left; color: var(--dim); font-size: 11px; text-transform: uppercase; letter-spacing: .05em; padding: 10px; border-bottom: 1px solid var(--border); }
-    td { padding: 10px; border-bottom: 1px solid rgba(27,40,54,.6); }
-    footer { border-top: 1px solid var(--border); margin-top: 40px; padding: 24px 0 40px; color: var(--dim); font-size: 13px; }
-    .footer-inner { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
-    @media (max-width: 960px) { .hero, .grid-2 { grid-template-columns: 1fr; } .pipeline { grid-template-columns: repeat(2, 1fr); } .kpis { grid-template-columns: repeat(2, 1fr); } .bar-row { grid-template-columns: 165px 1fr 70px; } }
-    @media (max-width: 560px) { .pipeline, .kpis { grid-template-columns: 1fr; } }
+    
+:root {
+  --bg: #05070b;
+  --bg-elev: #0a0e16;
+  --surface: rgba(14, 19, 29, 0.78);
+  --surface-solid: #0d121c;
+  --surface-2: rgba(20, 27, 41, 0.85);
+  --border: rgba(148, 163, 184, 0.12);
+  --border-hi: rgba(148, 163, 184, 0.26);
+  --text: #f1f5fb;
+  --muted: #9aa9be;
+  --dim: #64748b;
+  --ok: #22c55e;
+  --ok-soft: rgba(34, 197, 94, 0.12);
+  --warn: #f59e0b;
+  --warn-soft: rgba(245, 158, 11, 0.12);
+  --err: #ef4444;
+  --err-soft: rgba(239, 68, 68, 0.12);
+  --font: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --radius: 16px;
+  --radius-sm: 10px;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; background: var(--bg); color: var(--text); font-family: var(--font); -webkit-font-smoothing: antialiased; }
+body { background: var(--bg); color: var(--text); line-height: 1.6; overflow-x: hidden; position: relative; }
+a { color: inherit; text-decoration: none; }
+
+/* Animated Ambient Mesh + Grid Backdrop */
+.bg-mesh {
+  position: fixed; inset: 0; z-index: -2; pointer-events: none; overflow: hidden;
+  background:
+    radial-gradient(ellipse 65% 45% at 15% 10%, var(--glow-1), transparent 60%),
+    radial-gradient(ellipse 55% 45% at 85% 20%, var(--glow-2), transparent 60%),
+    radial-gradient(ellipse 50% 40% at 50% 88%, var(--glow-1), transparent 70%);
+  animation: meshDrift 18s ease-in-out infinite alternate;
+}
+.bg-grid {
+  position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background-image:
+    linear-gradient(rgba(148,163,184,0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(148,163,184,0.035) 1px, transparent 1px);
+  background-size: 48px 48px;
+  mask-image: radial-gradient(ellipse 80% 60% at 50% 22%, #000 35%, transparent 100%);
+  -webkit-mask-image: radial-gradient(ellipse 80% 60% at 50% 22%, #000 35%, transparent 100%);
+}
+@keyframes meshDrift {
+  0% { transform: translate3d(0, 0, 0) scale(1); }
+  100% { transform: translate3d(-1.5%, 2%, 0) scale(1.04); }
+}
+
+/* Scroll Progress Bar */
+.scroll-progress {
+  position: fixed; top: 0; left: 0; height: 2px; width: 0%; z-index: 60;
+  background: linear-gradient(90deg, var(--accent), var(--accent-2));
+  box-shadow: 0 0 12px var(--accent);
+  transition: width 80ms linear;
+}
+
+/* Suite Bar & Nav */
+.suite-bar {
+  background: rgba(4, 6, 10, 0.9);
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+}
+.suite-inner {
+  max-width: 1240px; margin: 0 auto; padding: 8px 24px;
+  display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap;
+}
+.suite-label {
+  font-family: var(--mono); font-size: 10.5px; letter-spacing: 0.1em;
+  text-transform: uppercase; color: var(--dim);
+}
+.suite-links { display: flex; gap: 16px; flex-wrap: wrap; align-items: center; }
+.suite-links a { color: var(--muted); transition: color .2s ease; }
+.suite-links a:hover { color: var(--text); }
+.suite-links a.active { color: var(--accent); font-weight: 600; }
+
+header.nav {
+  position: sticky; top: 0; z-index: 40;
+  background: rgba(5, 7, 11, 0.72);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border-bottom: 1px solid var(--border);
+}
+.nav-inner {
+  max-width: 1240px; margin: 0 auto; padding: 14px 24px;
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+}
+.brand { display: flex; align-items: center; gap: 11px; font-weight: 700; font-size: 15.5px; letter-spacing: -0.02em; }
+.brand-mark {
+  width: 30px; height: 30px; border-radius: 9px;
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  display: grid; place-items: center; color: var(--accent-ink);
+  font-weight: 800; font-family: var(--mono); font-size: 12px;
+  box-shadow: 0 4px 18px var(--glow-1);
+}
+.nav-links { display: flex; gap: 22px; font-size: 13px; color: var(--muted); font-weight: 500; }
+.nav-links a { transition: color .2s; }
+.nav-links a:hover { color: var(--text); }
+.nav-right { display: flex; align-items: center; gap: 10px; }
+
+/* Buttons */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  padding: 10px 18px; border-radius: 10px; font-size: 13.5px; font-weight: 600;
+  border: 1px solid var(--border-hi); background: var(--surface-2); color: var(--text);
+  cursor: pointer; font-family: var(--font);
+  transition: transform .18s cubic-bezier(.22,1,.36,1), border-color .2s, background .2s, box-shadow .2s;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.06);
+}
+.btn:hover { transform: translateY(-1px); border-color: var(--accent); background: rgba(255,255,255,0.07); }
+.btn:active { transform: translateY(0) scale(0.985); }
+.btn-primary {
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  color: var(--accent-ink); border-color: transparent;
+  box-shadow: 0 8px 26px var(--glow-1), inset 0 1px 0 rgba(255,255,255,0.3);
+}
+.btn-primary:hover { box-shadow: 0 12px 32px var(--glow-1); filter: brightness(1.07); }
+.btn-ok { background: var(--ok-soft); color: var(--ok); border-color: rgba(34,197,94,.35); }
+.btn-ok:hover { background: rgba(34,197,94,.22); border-color: var(--ok); }
+.btn-err { background: var(--err-soft); color: var(--err); border-color: rgba(239,68,68,.35); }
+.btn-err:hover { background: rgba(239,68,68,.22); border-color: var(--err); }
+.btn-warn { background: var(--warn-soft); color: var(--warn); border-color: rgba(245,158,11,.35); }
+.btn-sm { padding: 6px 12px; font-size: 12px; border-radius: 8px; }
+
+/* Container & Sections */
+.container { max-width: 1240px; margin: 0 auto; padding: 0 24px; }
+section.band { padding: 56px 0; }
+.section-head { max-width: 720px; margin-bottom: 28px; }
+.section-kicker {
+  font-family: var(--mono); font-size: 11.5px; text-transform: uppercase;
+  letter-spacing: 0.1em; color: var(--accent); margin-bottom: 10px; display: inline-block;
+}
+h2 { font-size: clamp(1.6rem, 3vw, 2.3rem); letter-spacing: -0.03em; line-height: 1.15; font-weight: 800; }
+.section-head p { color: var(--muted); font-size: 15.5px; margin-top: 10px; }
+
+/* Hero */
+.hero { padding: 72px 0 42px; text-align: center; position: relative; }
+.eyebrow {
+  display: inline-flex; align-items: center; gap: 8px;
+  font-family: var(--mono); font-size: 12px; color: var(--accent);
+  background: var(--accent-soft); border: 1px solid var(--accent-border);
+  padding: 5px 13px; border-radius: 999px; margin-bottom: 22px;
+  animation: heroRise .7s cubic-bezier(.22,1,.36,1) both;
+}
+.pulse-dot {
+  width: 7px; height: 7px; border-radius: 50%; background: var(--accent);
+  box-shadow: 0 0 10px var(--accent);
+  animation: pulseDot 2.2s ease-in-out infinite;
+}
+@keyframes pulseDot {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.4); opacity: 0.55; }
+}
+h1 {
+  font-size: clamp(2.45rem, 5.4vw, 4.35rem);
+  line-height: 1.04; letter-spacing: -0.04em; font-weight: 800;
+  max-width: 960px; margin: 0 auto;
+  background: linear-gradient(180deg, #ffffff 30%, #a8b7cc 100%);
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  background-clip: text;
+  animation: heroRise .8s cubic-bezier(.22,1,.36,1) .08s both;
+}
+.hero-sub {
+  color: var(--muted); font-size: clamp(1rem, 1.8vw, 1.18rem);
+  max-width: 680px; margin: 20px auto 0; line-height: 1.65;
+  animation: heroRise .8s cubic-bezier(.22,1,.36,1) .16s both;
+}
+.hero-actions {
+  display: flex; gap: 12px; justify-content: center; flex-wrap: wrap;
+  margin-top: 30px;
+  animation: heroRise .8s cubic-bezier(.22,1,.36,1) .24s both;
+}
+.hero-meta {
+  display: flex; gap: 18px; justify-content: center; flex-wrap: wrap;
+  margin-top: 22px; font-size: 12.5px; color: var(--dim); font-family: var(--mono);
+  animation: heroRise .8s cubic-bezier(.22,1,.36,1) .32s both;
+}
+.hero-meta span { display: inline-flex; align-items: center; gap: 6px; }
+@keyframes heroRise {
+  from { opacity: 0; transform: translateY(18px); filter: blur(4px); }
+  to { opacity: 1; transform: translateY(0); filter: blur(0); }
+}
+
+/* Spotlight Glass Cards */
+.card {
+  position: relative; overflow: hidden;
+  background: var(--surface);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 24px;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.05), 0 16px 40px rgba(0,0,0,0.28);
+  transition: border-color .25s ease, transform .25s cubic-bezier(.22,1,.36,1);
+}
+.card::before {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(360px circle at var(--mx, 50%) var(--my, 50%), var(--glow-card), transparent 55%);
+  opacity: 0; transition: opacity .35s ease;
+}
+.card:hover { border-color: var(--border-hi); }
+.card:hover::before { opacity: 1; }
+.card > * { position: relative; z-index: 1; }
+.card-title { font-size: 15.5px; font-weight: 700; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 6px; }
+.card-desc { font-size: 13.5px; color: var(--muted); margin-bottom: 16px; }
+
+/* KPI Strip */
+.kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin: 18px 0 10px; }
+.kpi { padding: 20px 22px; }
+.kpi-label { font-size: 12px; color: var(--muted); display: flex; justify-content: space-between; gap: 8px; }
+.kpi-val { font-size: clamp(1.55rem, 2.5vw, 2.05rem); font-weight: 800; letter-spacing: -0.03em; margin-top: 8px; font-family: var(--mono); }
+.kpi-sub { font-size: 12px; color: var(--dim); margin-top: 5px; }
+
+/* Layouts */
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; align-items: start; }
+.grid-2-wide { display: grid; grid-template-columns: 1.25fr 0.75fr; gap: 18px; align-items: start; }
+.grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+
+/* Scroll Reveal */
+.reveal {
+  opacity: 0; transform: translateY(22px);
+  transition: opacity .65s cubic-bezier(.22,1,.36,1), transform .65s cubic-bezier(.22,1,.36,1);
+}
+.reveal.in { opacity: 1; transform: translateY(0); }
+
+/* Badges */
+.badge {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 3px 9px; border-radius: 999px; font-size: 10.5px; font-weight: 700;
+  font-family: var(--mono); letter-spacing: .04em; text-transform: uppercase;
+}
+.badge-ok { background: var(--ok-soft); color: var(--ok); border: 1px solid rgba(34,197,94,.3); }
+.badge-warn { background: var(--warn-soft); color: var(--warn); border: 1px solid rgba(245,158,11,.3); }
+.badge-err { background: var(--err-soft); color: var(--err); border: 1px solid rgba(239,68,68,.3); }
+.badge-acc { background: var(--accent-soft); color: var(--accent); border: 1px solid var(--accent-border); }
+
+/* Tabs */
+.tabs { display: flex; gap: 6px; border-bottom: 1px solid var(--border); margin-bottom: 18px; overflow-x: auto; }
+.tab {
+  padding: 10px 16px; font-size: 13px; font-weight: 600; color: var(--muted);
+  border: none; background: transparent; cursor: pointer; border-bottom: 2px solid transparent;
+  white-space: nowrap; transition: color .2s, border-color .2s; font-family: var(--font);
+}
+.tab:hover { color: var(--text); }
+.tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+.panel { display: none; animation: panelFade .3s ease both; }
+.panel.active { display: block; }
+@keyframes panelFade { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+
+/* Tables, KV, Inputs, Bars */
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th { text-align: left; color: var(--dim); font-weight: 600; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; padding: 10px 12px; border-bottom: 1px solid var(--border); }
+td { padding: 12px; border-bottom: 1px solid rgba(148,163,184,.08); vertical-align: top; }
+tr:last-child td { border-bottom: none; }
+.mono { font-family: var(--mono); font-size: 12px; }
+
+.kv { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1px solid rgba(148,163,184,.08); font-size: 13px; }
+.kv:last-child { border-bottom: none; }
+.kv span:first-child { color: var(--muted); }
+.kv code { font-family: var(--mono); font-size: 12px; color: var(--text); }
+
+label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 6px; font-weight: 500; }
+select, input[type=text], textarea {
+  width: 100%; background: rgba(4,6,10,.75); color: var(--text);
+  border: 1px solid var(--border-hi); border-radius: 9px;
+  padding: 9px 12px; font-size: 13px; font-family: var(--mono); margin-bottom: 12px; outline: none;
+  transition: border-color .2s, box-shadow .2s;
+}
+select:focus, input[type=text]:focus, textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+textarea { min-height: 86px; resize: vertical; }
+input[type=range] { width: 100%; accent-color: var(--accent); margin: 8px 0 6px; }
+
+.bar-row { display: grid; grid-template-columns: 185px 1fr 78px; gap: 12px; align-items: center; margin-bottom: 10px; font-size: 12.5px; }
+.bar-track { height: 9px; background: rgba(4,6,10,.8); border-radius: 999px; overflow: hidden; border: 1px solid var(--border); }
+.bar-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--accent-2), var(--accent)); transition: width .9s cubic-bezier(.22,1,.36,1); }
+
+/* Architecture SVG Flow Animation */
+.arch-wrap { background: rgba(4,6,10,.72); border: 1px solid var(--border); border-radius: 14px; padding: 20px; overflow-x: auto; }
+.arch-svg { width: 100%; min-width: 680px; height: auto; display: block; }
+.flow-line { stroke: var(--accent); stroke-width: 2; stroke-dasharray: 6 8; animation: dashFlow 1.4s linear infinite; opacity: 0.78; }
+@keyframes dashFlow { to { stroke-dashoffset: -28; } }
+
+/* Code / Quickstart Box */
+.code-box {
+  position: relative; background: #04060a; border: 1px solid var(--border);
+  border-radius: 12px; padding: 16px 18px; font-family: var(--mono); font-size: 12.5px;
+  color: #d6e2f0; overflow-x: auto; line-height: 1.7;
+}
+.copy-btn {
+  position: absolute; top: 10px; right: 10px;
+  padding: 5px 10px; border-radius: 7px; font-size: 11px; font-family: var(--mono);
+  border: 1px solid var(--border-hi); background: var(--surface-solid); color: var(--muted);
+  cursor: pointer; transition: all .15s;
+}
+.copy-btn:hover { color: var(--text); border-color: var(--accent); }
+
+/* Feature / Persona Cards */
+.feature-icon {
+  width: 34px; height: 34px; border-radius: 9px; margin-bottom: 12px;
+  background: var(--accent-soft); border: 1px solid var(--accent-border);
+  display: grid; place-items: center; color: var(--accent); font-family: var(--mono); font-size: 13px; font-weight: 700;
+}
+.card h3 { font-size: 16px; font-weight: 700; margin-bottom: 6px; letter-spacing: -0.015em; }
+.card p.body { font-size: 13.5px; color: var(--muted); line-height: 1.6; }
+
+/* Final CTA Band */
+.cta-band {
+  text-align: center; padding: 52px 28px;
+  border: 1px solid var(--accent-border);
+  background: linear-gradient(180deg, var(--accent-soft), rgba(10,14,22,0.85));
+  border-radius: 22px; margin: 24px 0 40px;
+}
+.cta-band h2 { margin-bottom: 12px; }
+.cta-band p { color: var(--muted); max-width: 580px; margin: 0 auto 24px; font-size: 15px; }
+
+/* Pipeline Stages */
+.pipeline { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin: 14px 0; }
+.stage { background: rgba(4,6,10,.78); border: 1px solid var(--border); border-radius: 10px; padding: 13px; transition: all .25s ease; }
+.stage.active { border-color: var(--accent); box-shadow: 0 0 18px var(--glow-1); transform: translateY(-2px); }
+.stage.done { border-color: rgba(34,197,94,.45); background: rgba(34,197,94,.07); }
+.stage.killed { border-color: var(--err); background: rgba(239,68,68,.12); animation: shake .28s ease; }
+@keyframes shake { 0%,100%{transform:translateX(0)} 25%{transform:translateX(-4px)} 75%{transform:translateX(4px)} }
+
+/* Logs / Result Boxes */
+.log { background: #04060a; border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; font-family: var(--mono); font-size: 12px; max-height: 230px; overflow-y: auto; }
+.log-line { padding: 4px 0; border-bottom: 1px solid rgba(148,163,184,.08); color: var(--muted); }
+.log-line:last-child { border-bottom: none; }
+.result-box { background: rgba(4,6,10,.82); border: 1px solid var(--border); border-radius: 10px; padding: 14px; margin-top: 12px; }
+.audit-row { display: grid; grid-template-columns: 52px 150px 1fr 165px; gap: 10px; padding: 10px 12px; border-bottom: 1px solid rgba(148,163,184,.08); font-size: 12px; align-items: center; }
+.audit-row:last-child { border-bottom: none; }
+.hash { font-family: var(--mono); color: var(--dim); font-size: 11px; }
+.case-item { border: 1px solid var(--border); background: rgba(4,6,10,.7); border-radius: 11px; padding: 14px; margin-bottom: 11px; transition: border-color .2s, transform .2s; }
+.case-item:hover { border-color: var(--border-hi); transform: translateX(2px); }
+.blind-box { background: rgba(4,6,10,.75); border: 1px solid var(--border); border-radius: 11px; padding: 16px; min-height: 112px; font-size: 14px; }
+.toggle-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 10px; background: rgba(4,6,10,.72); margin-bottom: 12px; }
+
+footer { border-top: 1px solid var(--border); padding: 28px 0 46px; color: var(--dim); font-size: 13px; }
+.footer-inner { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; }
+
+@media (max-width: 960px) {
+  .grid-2, .grid-2-wide, .grid-3 { grid-template-columns: 1fr; }
+  .kpis { grid-template-columns: repeat(2, 1fr); }
+  .pipeline { grid-template-columns: repeat(2, 1fr); }
+  .nav-links { display: none; }
+  .audit-row { grid-template-columns: 44px 1fr; }
+  .audit-row .hash { grid-column: 1 / -1; }
+  .bar-row { grid-template-columns: 130px 1fr 62px; }
+}
+@media (max-width: 560px) {
+  .kpis, .pipeline { grid-template-columns: 1fr; }
+  .container, .nav-inner, .suite-inner { padding-left: 16px; padding-right: 16px; }
+  .hero { padding-top: 48px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+  .reveal { opacity: 1 !important; transform: none !important; }
+}
+
   </style>
 </head>
 <body>
+  <div class="bg-mesh" aria-hidden="true"></div>
+  <div class="bg-grid" aria-hidden="true"></div>
+  <div class="scroll-progress" id="scroll-progress" aria-hidden="true"></div>
+
   <div class="suite-bar">
     <div class="suite-inner">
       <span class="suite-label">Enterprise AI Suite</span>
-      <nav class="suite-links" aria-label="Related live demos">
-        <a href="https://tabishsyed777.github.io/agentgate/">AgentGate</a>
-        <a class="active" href="https://tabishsyed777.github.io/agent-relay/">Agent Relay</a>
-        <a href="https://tabishsyed777.github.io/agent-escalation-inbox/">Escalation Inbox</a>
-        <a href="https://tabishsyed777.github.io/shadow-model-gateway/">Shadow Gateway</a>
-        <a href="https://tabishsyed777.github.io/invoice-matchroom/">Invoice Matchroom</a>
+      <nav class="suite-links" aria-label="Portfolio live demos">
+        <a class="" href="https://tabishsyed777.github.io/agentgate/">AgentGate</a>
+<a class="active" href="https://tabishsyed777.github.io/agent-relay/">Agent Relay</a>
+<a class="" href="https://tabishsyed777.github.io/agent-escalation-inbox/">Escalation Inbox</a>
+<a class="" href="https://tabishsyed777.github.io/shadow-model-gateway/">Shadow Gateway</a>
+<a class="" href="https://tabishsyed777.github.io/invoice-matchroom/">Invoice Matchroom</a>
       </nav>
     </div>
   </div>
+
   <header class="nav">
     <div class="nav-inner">
-      <div class="brand"><div class="brand-mark">AR</div><span>Agent Relay</span></div>
+      <a class="brand" href="#top"><span class="brand-mark">AR</span><span>Agent Relay</span></a>
+      <nav class="nav-links" aria-label="Section navigation">
+        <a href="#demo">Live Demo</a>
+        <a href="#architecture">Architecture</a>
+        <a href="#capabilities">Capabilities</a>
+        <a href="#readiness">Readiness</a>
+        <a href="#quickstart">Quickstart</a>
+      </nav>
       <div class="nav-right">
-        <span class="pill">Temporal · PostgreSQL · FastAPI</span>
-        <a class="btn btn-sm" href="https://github.com/tabishsyed777/agent-relay" target="_blank" rel="noopener">GitHub Repo</a>
+        <a class="btn btn-sm" href="https://github.com/tabishsyed777/agent-relay" target="_blank" rel="noopener">GitHub</a>
+        <a class="btn btn-sm btn-primary" href="#demo">Try Demo</a>
       </div>
     </div>
   </header>
 
-  <main class="container">
+  <main id="top" class="container">
     <section class="hero">
-      <div>
-        <div class="eyebrow">Durable Workflow Recovery · Chaos Replay</div>
-        <h1>When systems fail,<br />your business keeps moving.</h1>
-        <p>Simulate killing a worker right after a payment clears but before the order row updates. Watch Temporal retry with the same idempotency key (<code>order:{id}:payment</code>), retrieve the original receipt, and finish with zero duplicate charges.</p>
-        <div class="hero-actions">
-          <button class="btn btn-primary" onclick="runSimulation()">Run Normal Order</button>
-          <button class="btn btn-err" onclick="runCrashWindow()">Force SIGKILL After Charge</button>
-          <a class="btn" href="https://github.com/tabishsyed777/agent-relay/blob/main/docs/chaos-report.md" target="_blank" rel="noopener">Read Chaos Report</a>
+      <div class="eyebrow"><span class="pulse-dot"></span>Durable Workflow Infrastructure · 100-Failure Chaos Benchmark</div>
+      <h1>When systems fail,<br/>your business keeps moving.</h1>
+      <p class="hero-sub">A worker gets killed right after a payment clears but before the order row updates. Agent Relay retries with the same idempotency key, recovers the original receipt, and finishes every order with zero duplicate charges.</p>
+      <div class="hero-actions">
+        <a class="btn btn-primary" href="#demo">Replay Payment Crash Window</a>
+        <a class="btn" href="https://github.com/tabishsyed777/agent-relay" target="_blank" rel="noopener">View Source on GitHub</a>
+        <a class="btn" href="#quickstart">Run Locally</a>
+      </div>
+      <div class="hero-meta"><span>Temporal · PostgreSQL · FastAPI</span>
+<span>0 duplicate charges / 100 kills</span>
+<span>5.43s median recovery</span></div>
+    </section>
+
+    <section class="kpis reveal" aria-label="Verified benchmark metrics">
+      <div class="card kpi">
+          <div class="kpi-label"><span>Forced worker failures</span><span>seed 20261222</span></div>
+          <div class="kpi-val" style="color:var(--text)"><span data-count="100">100</span></div>
+          <div class="kpi-sub">11 distinct instrumented checkpoints</div>
+        </div>
+<div class="card kpi">
+          <div class="kpi-label"><span>Duplicate charges</span><span>critical window</span></div>
+          <div class="kpi-val" style="color:var(--ok)"><span data-count="0">0</span></div>
+          <div class="kpi-sub">PK idempotency on payment_charges</div>
+        </div>
+<div class="card kpi">
+          <div class="kpi-label"><span>Unfinished orders</span><span>end state</span></div>
+          <div class="kpi-val" style="color:var(--ok)"><span data-count="0">0</span></div>
+          <div class="kpi-sub">100% completed via retry or resume</div>
+        </div>
+<div class="card kpi">
+          <div class="kpi-label"><span>Median recovery time</span><span>p95: 6.90s</span></div>
+          <div class="kpi-val" style="color:var(--accent)"><span data-count="5.43" data-decimals="2" data-suffix="s">5.43s</span></div>
+          <div class="kpi-sub">Slowest single recovery: 8.95s</div>
+        </div>
+    </section>
+
+    <section id="demo" class="band reveal">
+      <div class="section-head">
+        <span class="section-kicker">Interactive Experience</span>
+        <h2>Kill the worker. Watch the order survive.</h2>
+        <p>Replay the most dangerous crash point in distributed payments—after the charge commits, before the order record updates—and inspect real recovery latencies from docs/chaos-report.md.</p>
+      </div>
+      
+        <div class="card" style="margin-bottom:18px">
+          <div class="card-title"><span>Order Pipeline Replay — <code id="order-id">ORD-2026-4091</code></span><span class="badge badge-ok" id="sim-status">READY</span></div>
+          <div class="card-desc">Every payment uses the deterministic primary key <code>order:{order_id}:payment</code> so retries return the original receipt instead of charging again.</div>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px">
+            <button class="btn btn-primary btn-sm" onclick="runSimulation()">Run Normal Order</button>
+            <button class="btn btn-err btn-sm" onclick="runCrashWindow()">Force SIGKILL After Charge</button>
+          </div>
+          <div class="pipeline" id="pipeline"></div>
+          <div class="log" id="event-log"><div class="log-line">Ready. Run a normal order or inject a real-window SIGKILL failure.</div></div>
+        </div>
+        <div class="grid-2-wide">
+          <div class="card">
+            <div class="card-title">11 Instrumented Kill Checkpoints</div>
+            <div class="card-desc">Median recovery seconds from SIGKILL marker to completion (<code>docs/chaos-report.md</code>).</div>
+            <div id="checkpoint-bars"></div>
+          </div>
+          <div class="card">
+            <div class="card-title">Operator Console (Mock Ledger)</div>
+            <div class="card-desc">Exhausted retries pause at <code>NEEDS_ATTENTION</code> waiting for an explicit resume signal.</div>
+            <table><thead><tr><th>Order</th><th>Step</th><th>Charges</th><th>Status</th><th>Action</th></tr></thead><tbody id="orders-body"></tbody></table>
+          </div>
+        </div>
+        
+    </section>
+
+    <section id="architecture" class="band reveal">
+      <div class="section-head">
+        <span class="section-kicker">System Architecture</span>
+        <h2>At-least-once execution turned into exactly-once payments.</h2>
+        <p>Temporal orchestrates retries while PostgreSQL and primary-keyed idempotency keys keep payment side effects safe across crashes.</p>
+      </div>
+      <div class="arch-wrap">
+        <svg class="arch-svg" viewBox="0 0 920 138" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Architecture flow diagram">
+<line class="flow-line" x1="168.0" y1="69" x2="203.0" y2="69" />
+<polygon points="196.0,64 203.0,69 196.0,74" fill="var(--accent)" opacity="0.9"/>
+
+        <g>
+          <rect x="20.0" y="22" width="148" height="94" rx="12" fill="rgba(14,19,29,0.92)" stroke="rgba(148,163,184,0.22)" stroke-width="1.2"/>
+          <text x="34.0" y="44" fill="var(--accent)" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700">01</text>
+          <text x="34.0" y="68" fill="#f1f5fb" font-family="Inter, sans-serif" font-size="13" font-weight="700">Order API</text>
+          <text x="34.0" y="90" fill="#8fa1b8" font-family="JetBrains Mono, monospace" font-size="10">Start workflow</text>
+        </g>
+<line class="flow-line" x1="351.0" y1="69" x2="386.0" y2="69" />
+<polygon points="379.0,64 386.0,69 379.0,74" fill="var(--accent)" opacity="0.9"/>
+
+        <g>
+          <rect x="203.0" y="22" width="148" height="94" rx="12" fill="rgba(14,19,29,0.92)" stroke="rgba(148,163,184,0.22)" stroke-width="1.2"/>
+          <text x="217.0" y="44" fill="var(--accent)" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700">02</text>
+          <text x="217.0" y="68" fill="#f1f5fb" font-family="Inter, sans-serif" font-size="13" font-weight="700">Temporal</text>
+          <text x="217.0" y="90" fill="#8fa1b8" font-family="JetBrains Mono, monospace" font-size="10">Durable execution</text>
+        </g>
+<line class="flow-line" x1="534.0" y1="69" x2="569.0" y2="69" />
+<polygon points="562.0,64 569.0,69 562.0,74" fill="var(--accent)" opacity="0.9"/>
+
+        <g>
+          <rect x="386.0" y="22" width="148" height="94" rx="12" fill="rgba(14,19,29,0.92)" stroke="rgba(148,163,184,0.22)" stroke-width="1.2"/>
+          <text x="400.0" y="44" fill="var(--accent)" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700">03</text>
+          <text x="400.0" y="68" fill="#f1f5fb" font-family="Inter, sans-serif" font-size="13" font-weight="700">Idempotency</text>
+          <text x="400.0" y="90" fill="#8fa1b8" font-family="JetBrains Mono, monospace" font-size="10">order:id:payment</text>
+        </g>
+<line class="flow-line" x1="717.0" y1="69" x2="752.0" y2="69" />
+<polygon points="745.0,64 752.0,69 745.0,74" fill="var(--accent)" opacity="0.9"/>
+
+        <g>
+          <rect x="569.0" y="22" width="148" height="94" rx="12" fill="rgba(14,19,29,0.92)" stroke="rgba(148,163,184,0.22)" stroke-width="1.2"/>
+          <text x="583.0" y="44" fill="var(--accent)" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700">04</text>
+          <text x="583.0" y="68" fill="#f1f5fb" font-family="Inter, sans-serif" font-size="13" font-weight="700">Postgres</text>
+          <text x="583.0" y="90" fill="#8fa1b8" font-family="JetBrains Mono, monospace" font-size="10">State & events</text>
+        </g>
+
+        <g>
+          <rect x="752.0" y="22" width="148" height="94" rx="12" fill="rgba(14,19,29,0.92)" stroke="rgba(148,163,184,0.22)" stroke-width="1.2"/>
+          <text x="766.0" y="44" fill="var(--accent)" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700">05</text>
+          <text x="766.0" y="68" fill="#f1f5fb" font-family="Inter, sans-serif" font-size="13" font-weight="700">Console</text>
+          <text x="766.0" y="90" fill="#8fa1b8" font-family="JetBrains Mono, monospace" font-size="10">Resume signal</text>
+        </g>
+</svg>
+      </div>
+    </section>
+
+    <section id="capabilities" class="band reveal">
+      <div class="section-head">
+        <span class="section-kicker">Engineering Capabilities</span>
+        <h2>Built for clarity, control, and auditability.</h2>
+        <p>Every guarantee below maps directly to source code, test suites, or checked-in benchmark artifacts inside the repository.</p>
+      </div>
+      <div class="grid-3"><div class="card">
+          <div class="feature-icon">01</div>
+          <h3>Primary-Key Idempotency</h3>
+          <p class="body">Retried payment requests hit an existing primary key in payment_charges and return the original receipt—never a double charge.</p>
+        </div>
+<div class="card">
+          <div class="feature-icon">02</div>
+          <h3>Real SIGKILL Chaos Suite</h3>
+          <p class="body">Separate worker process killed across 11 checkpoints against embedded PostgreSQL and a real Temporal dev server.</p>
+        </div>
+<div class="card">
+          <div class="feature-icon">03</div>
+          <h3>Operator Resume Signals</h3>
+          <p class="body">Steps that exhaust retries pause at NEEDS_ATTENTION and resume from the exact failed step without replaying completed work.</p>
+        </div></div>
+    </section>
+
+    <section class="band reveal">
+      <div class="section-head">
+        <span class="section-kicker">Who It's For</span>
+        <h2>Built for teams shipping real AI systems.</h2>
+      </div>
+      <div class="grid-3"><div class="card">
+          <div class="badge badge-acc" style="margin-bottom:10px">Infrastructure</div>
+          <h3>Payments & FinTech Engineers</h3>
+          <p class="body">Eliminate duplicate billing nightmares across worker restarts, timeouts, and partial network failures.</p>
+        </div>
+<div class="card">
+          <div class="badge badge-acc" style="margin-bottom:10px">Platform</div>
+          <h3>AI Workflow Architects</h3>
+          <p class="body">Give long-running multi-step agent pipelines durable state, audit logs, and clean human recovery paths.</p>
+        </div>
+<div class="card">
+          <div class="badge badge-acc" style="margin-bottom:10px">Operations</div>
+          <h3>Support & SRE Teams</h3>
+          <p class="body">Spot stalled workflows in one console and trigger safe, targeted resumes with a single click.</p>
+        </div></div>
+    </section>
+
+    <section id="readiness" class="band reveal">
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-title"><span>Verified Proof vs. Roadmap</span><span class="badge badge-acc">Transparent</span></div>
+          <div class="card-desc">Honest engineering status so evaluators know exactly what is verified today and what comes next for enterprise deployment.</div>
+          <div class="kv"><span>Chaos Benchmark</span><code>100/100 completed · 0 duplicates</code></div>
+<div class="kv"><span>Recovery Latency</span><code>5.43s median · 6.90s p95</code></div>
+<div class="kv"><span>Payment System</span><code>Mock ledger (real PSP pending)</code></div>
+<div class="kv"><span>Known Caveat</span><code>Concurrent stock reservation noted</code></div>
+<div class="kv"><span>Console Auth</span><code>Localhost only · auth roadmap</code></div>
+        </div>
+        <div id="quickstart" class="card">
+          <div class="card-title"><span>Run Locally in Minutes</span><span class="badge badge-ok">Self-Hostable</span></div>
+          <div class="card-desc">This interactive browser demo is backed by real repository artifacts. Clone the repo to run the full Python system locally.</div>
+          <div class="code-box" id="qs-code">git clone https://github.com/tabishsyed777/agent-relay.git
+cd agent-relay
+docker compose up --build -d
+# Or run chaos benchmark:
+AGENT_RELAY_CHAOS=1 pytest tests/test_chaos.py -m chaos -s<button class="copy-btn" onclick="copyCode('qs-code', this)">Copy</button></div>
         </div>
       </div>
-      <div class="notice">
-        <strong>Verified chaos benchmark.</strong> Metrics come directly from <code>docs/chaos-report.md</code> (seed <code>20261222</code>, 100 real SIGKILL worker failures across 11 checkpoints against a mock payment ledger). Concurrent stock reservation edge cases are documented transparently in the README.
-      </div>
     </section>
 
-    <section class="kpis">
-      <div class="kpi"><div class="kpi-label"><span>Forced worker failures</span><span>seed 20261222</span></div><div class="kpi-val">100</div><div class="kpi-sub">11 instrumented kill points</div></div>
-      <div class="kpi"><div class="kpi-label"><span>Duplicate charges</span><span>critical window</span></div><div class="kpi-val" style="color:var(--ok)">0</div><div class="kpi-sub">PK idempotency in payment_charges</div></div>
-      <div class="kpi"><div class="kpi-label"><span>Unfinished orders</span><span>end state</span></div><div class="kpi-val" style="color:var(--ok)">0</div><div class="kpi-sub">100% completed via retry/resume</div></div>
-      <div class="kpi"><div class="kpi-label"><span>Median recovery</span><span>p95: 6.90s</span></div><div class="kpi-val" style="color:var(--accent)">5.43s</div><div class="kpi-sub">Slowest single recovery: 8.95s</div></div>
-    </section>
-
-    <section class="card">
-      <div class="card-title">
-        <span>Interactive Order Pipeline — <code id="order-id">ORD-2026-4091</code></span>
-        <span class="badge badge-ok" id="sim-status">READY</span>
-      </div>
-      <div class="card-desc">Keyed payment charges ensure retries after a worker crash never bill twice. Click <strong>Force SIGKILL After Charge</strong> to replay the most dangerous failure window.</div>
-      <div class="pipeline" id="pipeline"></div>
-      <div class="log" id="event-log"><div class="log-line">Ready. Choose a normal run or force a worker crash in the payment window.</div></div>
-    </section>
-
-    <section class="grid-2">
-      <div class="card">
-        <div class="card-title">11 Instrumented Kill Checkpoints</div>
-        <div class="card-desc">Median recovery time (seconds) from SIGKILL marker to workflow completion in <code>docs/chaos-report.md</code>.</div>
-        <div id="checkpoint-bars"></div>
-      </div>
-      <div class="card">
-        <div class="card-title">Operator Console (Mock Ledger)</div>
-        <div class="card-desc">Orders that exhaust retries enter <code>NEEDS_ATTENTION</code> and wait for an operator resume signal.</div>
-        <table>
-          <thead><tr><th>Order</th><th>Step</th><th>Charges</th><th>Status</th><th>Action</th></tr></thead>
-          <tbody id="orders-body"></tbody>
-        </table>
+    <section class="cta-band reveal">
+      <div class="eyebrow" style="margin-bottom:14px"><span class="pulse-dot"></span>Open Source Portfolio</div>
+      <h2>Make every agent workflow crash-resilient.</h2>
+      <p>Inspect the full chaos report and Temporal workflow code—or continue to Agent Escalation Inbox for human oversight.</p>
+      <div class="hero-actions" style="margin-top:0">
+        <a class="btn btn-primary" href="https://github.com/tabishsyed777/agent-relay" target="_blank" rel="noopener">Explore Repository on GitHub</a>
+        <a class="btn" href="https://tabishsyed777.github.io/agent-escalation-inbox/">Next: Escalation Inbox &rarr;</a>
       </div>
     </section>
   </main>
 
   <footer>
     <div class="container footer-inner">
-      <span>Agent Relay · Part of the Enterprise AI Infrastructure Suite (Control · Recover · Supervise)</span>
+      <span><strong>Agent Relay</strong> · Built by Tabish Syed · Interactive client-side demo backed by verified repo artifacts</span>
       <a href="https://github.com/tabishsyed777/agent-relay" target="_blank" rel="noopener">github.com/tabishsyed777/agent-relay</a>
     </div>
   </footer>
 
   <script>
-    const stages = [
-      { id: "validate_order", label: "validate" },
-      { id: "reserve_stock", label: "stock" },
-      { id: "take_payment", label: "payment" },
-      { id: "reconcile_receipt", label: "receipt" },
-      { id: "ship", label: "ship" }
-    ];
-    const checkpoints = [
-      ["reconcile_receipt:done", 11, 6.01, 6.60],
-      ["reconcile_receipt:start", 11, 5.15, 7.10],
-      ["reserve_stock:done", 8, 5.29, 5.76],
-      ["reserve_stock:start", 9, 5.25, 5.90],
-      ["ship:after_complete", 10, 4.83, 5.17],
-      ["ship:start", 7, 4.96, 5.25],
-      ["take_payment:after_charge_before_record", 3, 6.13, 6.32],
-      ["take_payment:after_record", 10, 6.29, 7.24],
-      ["take_payment:before_charge", 2, 5.06, 5.18],
-      ["validate_order:done", 16, 6.02, 8.95],
-      ["validate_order:start", 13, 5.52, 6.23]
-    ];
-    const orders = [
-      { id: "ORD-4088", step: "ship", charges: 1, status: "COMPLETED" },
-      { id: "ORD-4089", step: "take_payment", charges: 1, status: "COMPLETED" },
-      { id: "ORD-4090", step: "reconcile_receipt", charges: 1, status: "NEEDS_ATTENTION" }
-    ];
-    let stageStates = stages.map(() => "");
-    let running = false;
+    
+// Scroll progress bar
+window.addEventListener('scroll', () => {
+  const h = document.documentElement;
+  const pct = (h.scrollTop / Math.max(1, h.scrollHeight - h.clientHeight)) * 100;
+  const bar = document.getElementById('scroll-progress');
+  if (bar) bar.style.width = Math.min(100, pct) + '%';
+}, { passive: true });
 
-    function renderPipeline() {
-      document.getElementById("pipeline").innerHTML = stages.map((s, i) => `
-        <div class="stage ${stageStates[i]}">
-          <div class="stage-num">STEP ${i+1}</div>
-          <div class="stage-name">${s.label}</div>
-          <div class="stage-status">${stageStates[i] === "done" ? "Committed" : stageStates[i] === "killed" ? "SIGKILL injected" : stageStates[i] === "active" ? "Running..." : "Waiting"}</div>
-        </div>
-      `).join("");
-    }
-    function log(msg, color) {
-      const el = document.getElementById("event-log");
-      const line = document.createElement("div");
-      line.className = "log-line";
-      if (color) line.style.color = color;
-      line.textContent = `[${new Date().toISOString().slice(11,19)}] ${msg}`;
-      el.prepend(line);
-    }
-    function setStatus(text, cls) {
-      const b = document.getElementById("sim-status");
-      b.textContent = text;
-      b.className = `badge ${cls}`;
-    }
-    const sleep = ms => new Promise(r => setTimeout(r, ms));
+// Spotlight hover tracking on cards
+document.addEventListener('pointermove', (e) => {
+  const card = e.target.closest('.card');
+  if (!card) return;
+  const r = card.getBoundingClientRect();
+  card.style.setProperty('--mx', (e.clientX - r.left) + 'px');
+  card.style.setProperty('--my', (e.clientY - r.top) + 'px');
+}, { passive: true });
 
-    async function runSimulation() {
-      if (running) return;
-      running = true;
-      stageStates = stages.map(() => "");
-      document.getElementById("order-id").textContent = `ORD-2026-${Math.floor(4100 + Math.random()*800)}`;
-      setStatus("RUNNING", "badge-warn");
-      for (let i = 0; i < stages.length; i++) {
-        stageStates[i] = "active"; renderPipeline();
-        log(`activity ${stages[i].id} started`);
-        await sleep(360);
-        stageStates[i] = "done"; renderPipeline();
-        log(`activity ${stages[i].id} committed (idempotent)`, "#22c55e");
-      }
-      setStatus("COMPLETED (1 CHARGE)", "badge-ok");
-      running = false;
-    }
+// IntersectionObserver scroll reveal + KPI count-up
+const io = new IntersectionObserver((entries) => {
+  entries.forEach((en) => {
+    if (!en.isIntersecting) return;
+    en.target.classList.add('in');
+    en.target.querySelectorAll('[data-count]').forEach((el) => {
+      if (el.dataset.counted) return;
+      el.dataset.counted = '1';
+      const target = parseFloat(el.dataset.count);
+      const dec = parseInt(el.dataset.decimals || '0', 10);
+      const prefix = el.dataset.prefix || '';
+      const suffix = el.dataset.suffix || '';
+      const start = performance.now();
+      const dur = 950;
+      const tick = (now) => {
+        const t = Math.min(1, (now - start) / dur);
+        const eased = 1 - Math.pow(1 - t, 3);
+        const val = target * eased;
+        el.textContent = prefix + val.toLocaleString(undefined, { minimumFractionDigits: dec, maximumFractionDigits: dec }) + suffix;
+        if (t < 1) requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    });
+    io.unobserve(en.target);
+  });
+}, { threshold: 0.14 });
+document.querySelectorAll('.reveal').forEach((el) => io.observe(el));
 
-    async function runCrashWindow() {
-      if (running) return;
-      running = true;
-      const oid = `ORD-2026-${Math.floor(4100 + Math.random()*800)}`;
-      document.getElementById("order-id").textContent = oid;
-      stageStates = stages.map(() => "");
-      setStatus("RUNNING", "badge-warn");
-      for (let i = 0; i < 2; i++) {
-        stageStates[i] = "active"; renderPipeline(); await sleep(260);
-        stageStates[i] = "done"; renderPipeline();
-        log(`${stages[i].id} committed`);
-      }
-      stageStates[2] = "active"; renderPipeline();
-      log(`take_payment sending key=order:${oid}:payment -> charge committed`);
-      await sleep(380);
-      stageStates[2] = "killed"; renderPipeline();
-      setStatus("WORKER KILLED", "badge-err");
-      log(`SIGKILL at take_payment:after_charge_before_record! Order row not updated yet.`, "#ef4444");
-      await sleep(900);
-      log(`Temporal restarts worker and retries take_payment with SAME key=order:${oid}:payment`, "#22d3ee");
-      stageStates[2] = "active"; renderPipeline();
-      await sleep(520);
-      log(`payment_charges PK hit -> returned original receipt (duplicate charges: 0)`, "#22c55e");
-      stageStates[2] = "done"; renderPipeline();
-      for (let i = 3; i < stages.length; i++) {
-        stageStates[i] = "active"; renderPipeline(); await sleep(300);
-        stageStates[i] = "done"; renderPipeline();
-        log(`${stages[i].id} committed`);
-      }
-      setStatus("RECOVERED · 0 DUPLICATES", "badge-ok");
-      running = false;
-    }
+// Copy buttons
+function copyCode(id, btn) {
+  const txt = document.getElementById(id).innerText;
+  navigator.clipboard?.writeText(txt).then(() => {
+    const old = btn.textContent;
+    btn.textContent = 'Copied';
+    setTimeout(() => btn.textContent = old, 1400);
+  });
+}
 
-    function resumeOrder(id) {
-      const o = orders.find(x => x.id === id);
-      if (!o || o.status !== "NEEDS_ATTENTION") return;
-      o.status = "COMPLETED";
-      o.step = "ship";
-      log(`Operator sent resume signal to ${id} -> completed without replaying earlier steps`, "#22c55e");
-      renderOrders();
-    }
-
-    function renderOrders() {
-      document.getElementById("orders-body").innerHTML = orders.map(o => `
-        <tr>
-          <td class="mono">${o.id}</td>
-          <td class="mono">${o.step}</td>
-          <td class="mono">${o.charges}</td>
-          <td><span class="badge ${o.status === "COMPLETED" ? "badge-ok" : "badge-warn"}">${o.status}</span></td>
-          <td>${o.status === "NEEDS_ATTENTION" ? `<button class="btn btn-sm btn-warn" onclick="resumeOrder('${o.id}')">Resume</button>` : `<span class="mono" style="color:var(--dim)">—</span>`}</td>
-        </tr>
-      `).join("");
-    }
-
-    document.getElementById("checkpoint-bars").innerHTML = checkpoints.map(([name, trials, med]) => `
-      <div class="bar-row">
-        <span class="mono" title="${trials} trials" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${name}</span>
-        <div class="bar-track"><div class="bar-fill" style="width:${(med / 7.2) * 100}%"></div></div>
-        <span class="mono" style="text-align:right">${med.toFixed(2)}s (${trials})</span>
-      </div>
-    `).join("");
-
-    renderPipeline();
-    renderOrders();
+    
+        const stages=[{id:'validate_order',l:'validate'},{id:'reserve_stock',l:'stock'},{id:'take_payment',l:'payment'},{id:'reconcile_receipt',l:'receipt'},{id:'ship',l:'ship'}];
+        const checkpoints=[['reconcile_receipt:done',11,6.01],['reconcile_receipt:start',11,5.15],['reserve_stock:done',8,5.29],['reserve_stock:start',9,5.25],['ship:after_complete',10,4.83],['ship:start',7,4.96],['take_payment:after_charge_before_record',3,6.13],['take_payment:after_record',10,6.29],['take_payment:before_charge',2,5.06],['validate_order:done',16,6.02],['validate_order:start',13,5.52]];
+        const orders=[{id:'ORD-4088',step:'ship',charges:1,status:'COMPLETED'},{id:'ORD-4089',step:'take_payment',charges:1,status:'COMPLETED'},{id:'ORD-4090',step:'reconcile_receipt',charges:1,status:'NEEDS_ATTENTION'}];
+        let st=stages.map(()=>''), busy=false;
+        const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+        function renderPipe(){document.getElementById('pipeline').innerHTML=stages.map((s,i)=>`<div class="stage ${st[i]}"><div class="mono" style="font-size:10px;color:var(--dim)">STEP ${i+1}</div><div class="mono" style="font-weight:700;margin-top:4px">${s.l}</div><div style="font-size:12px;color:var(--muted);margin-top:4px">${st[i]==='done'?'Committed':st[i]==='killed'?'SIGKILL':st[i]==='active'?'Running...':'Waiting'}</div></div>`).join('');}
+        function log(m,c){const el=document.getElementById('event-log'),d=document.createElement('div');d.className='log-line';if(c)d.style.color=c;d.textContent=`[${new Date().toISOString().slice(11,19)}] ${m}`;el.prepend(d);}
+        function setSt(t,c){const b=document.getElementById('sim-status');b.textContent=t;b.className='badge '+c;}
+        async function runSimulation(){if(busy)return;busy=true;st=stages.map(()=>'');setSt('RUNNING','badge-warn');for(let i=0;i<5;i++){st[i]='active';renderPipe();await sleep(320);st[i]='done';renderPipe();log(`${stages[i].id} committed`,'#22c55e');}setSt('COMPLETED · 1 CHARGE','badge-ok');busy=false;}
+        async function runCrashWindow(){if(busy)return;busy=true;const oid='ORD-2026-'+Math.floor(4100+Math.random()*800);document.getElementById('order-id').textContent=oid;st=stages.map(()=>'');setSt('RUNNING','badge-warn');for(let i=0;i<2;i++){st[i]='active';renderPipe();await sleep(240);st[i]='done';renderPipe();log(`${stages[i].id} committed`);}st[2]='active';renderPipe();log(`Charge committed for key=order:${oid}:payment`);await sleep(360);st[2]='killed';renderPipe();setSt('WORKER KILLED','badge-err');log('SIGKILL at take_payment:after_charge_before_record!','#ef4444');await sleep(850);log(`Temporal retries with SAME key=order:${oid}:payment`,'#22d3ee');st[2]='active';renderPipe();await sleep(480);log('PK hit -> original receipt returned (0 duplicate charges)','#22c55e');st[2]='done';renderPipe();for(let i=3;i<5;i++){st[i]='active';renderPipe();await sleep(260);st[i]='done';renderPipe();log(`${stages[i].id} committed`);}setSt('RECOVERED · 0 DUPLICATES','badge-ok');busy=false;}
+        function resumeOrder(id){const o=orders.find(x=>x.id===id);if(!o)return;o.status='COMPLETED';o.step='ship';log(`Resume signal sent to ${id} -> completed`,'#22c55e');renderOrders();}
+        function renderOrders(){document.getElementById('orders-body').innerHTML=orders.map(o=>`<tr><td class="mono">${o.id}</td><td class="mono">${o.step}</td><td class="mono">${o.charges}</td><td><span class="badge ${o.status==='COMPLETED'?'badge-ok':'badge-warn'}">${o.status}</span></td><td>${o.status==='NEEDS_ATTENTION'?`<button class="btn btn-sm btn-warn" onclick="resumeOrder('${o.id}')">Resume</button>`:'—'}</td></tr>`).join('');}
+        document.getElementById('checkpoint-bars').innerHTML=checkpoints.map(([n,tr,m])=>`<div class="bar-row"><span class="mono" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${n}</span><div class="bar-track"><div class="bar-fill" style="width:${(m/7.2)*100}%"></div></div><span class="mono" style="text-align:right">${m.toFixed(2)}s (${tr})</span></div>`).join('');
+        renderPipe();renderOrders();
+        
   </script>
 </body>
 </html>
