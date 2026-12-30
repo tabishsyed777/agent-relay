@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Agent Relay — Durable AI Workflow Recovery</title>
+  <meta name="description" content="When systems fail, your business keeps moving. Interactive replay of Agent Relay's 100-failure chaos benchmark using Temporal and PostgreSQL." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #070b0f;
+      --surface: #0d131a;
+      --surface-2: #131c26;
+      --border: #1b2836;
+      --border-hi: #293c52;
+      --text: #e6eef7;
+      --muted: #8a9cb2;
+      --dim: #5d7088;
+      --accent: #22d3ee;
+      --accent-soft: rgba(34, 211, 238, 0.12);
+      --ok: #22c55e;
+      --ok-soft: rgba(34, 197, 94, 0.12);
+      --warn: #f59e0b;
+      --warn-soft: rgba(245, 158, 11, 0.12);
+      --err: #ef4444;
+      --err-soft: rgba(239, 68, 68, 0.12);
+      --font: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+      --radius: 12px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { background: var(--bg); color: var(--text); font-family: var(--font); line-height: 1.5; -webkit-font-smoothing: antialiased; }
+    a { color: inherit; text-decoration: none; }
+    .suite-bar { border-bottom: 1px solid var(--border); background: #05080b; font-size: 12px; }
+    .suite-inner { max-width: 1280px; margin: 0 auto; padding: 8px 24px; display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+    .suite-links { display: flex; gap: 14px; flex-wrap: wrap; }
+    .suite-links a { color: var(--muted); }
+    .suite-links a.active { color: var(--accent); font-weight: 600; }
+    .suite-label { color: var(--dim); font-family: var(--mono); font-size: 11px; text-transform: uppercase; letter-spacing: .06em; }
+    header.nav { position: sticky; top: 0; z-index: 20; background: rgba(7,11,15,.85); backdrop-filter: blur(12px); border-bottom: 1px solid var(--border); }
+    .nav-inner { max-width: 1280px; margin: 0 auto; padding: 14px 24px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 16px; }
+    .brand-mark { width: 28px; height: 28px; border-radius: 8px; background: linear-gradient(135deg, #22d3ee, #0891b2); display: grid; place-items: center; color: #041216; font-weight: 800; font-family: var(--mono); font-size: 13px; }
+    .nav-right { display: flex; align-items: center; gap: 10px; }
+    .pill { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px; font-size: 12px; border: 1px solid var(--border); background: var(--surface); color: var(--muted); }
+    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 8px 14px; border-radius: 8px; font-size: 13px; font-weight: 600; border: 1px solid var(--border-hi); background: var(--surface-2); color: var(--text); cursor: pointer; transition: all .15s; font-family: var(--font); }
+    .btn:hover { border-color: var(--accent); }
+    .btn-primary { background: var(--accent); color: #031318; border-color: var(--accent); }
+    .btn-primary:hover { background: #67e8f9; }
+    .btn-warn { background: var(--warn-soft); color: var(--warn); border-color: rgba(245,158,11,.35); }
+    .btn-err { background: var(--err-soft); color: var(--err); border-color: rgba(239,68,68,.35); }
+    .btn-sm { padding: 5px 10px; font-size: 12px; border-radius: 7px; }
+    .container { max-width: 1280px; margin: 0 auto; padding: 0 24px; }
+    .hero { padding: 48px 0 28px; display: grid; grid-template-columns: 1.25fr 0.75fr; gap: 28px; align-items: end; }
+    .eyebrow { display: inline-flex; font-family: var(--mono); font-size: 12px; color: var(--accent); background: var(--accent-soft); border: 1px solid rgba(34,211,238,.25); padding: 4px 10px; border-radius: 999px; margin-bottom: 14px; }
+    h1 { font-size: clamp(2rem, 4vw, 3.1rem); line-height: 1.08; letter-spacing: -0.03em; font-weight: 800; }
+    .hero p { color: var(--muted); font-size: 16px; margin-top: 14px; max-width: 620px; }
+    .hero-actions { display: flex; gap: 10px; margin-top: 22px; flex-wrap: wrap; }
+    .notice { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; font-size: 13px; color: var(--muted); }
+    .notice strong { color: var(--text); }
+    .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin: 20px 0 28px; }
+    .kpi { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px 18px; }
+    .kpi-label { font-size: 12px; color: var(--muted); display: flex; justify-content: space-between; }
+    .kpi-val { font-size: 26px; font-weight: 700; margin-top: 6px; font-family: var(--mono); }
+    .kpi-sub { font-size: 12px; color: var(--dim); margin-top: 4px; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; margin-bottom: 18px; }
+    .card-title { font-size: 15px; font-weight: 700; margin-bottom: 4px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+    .card-desc { font-size: 13px; color: var(--muted); margin-bottom: 16px; }
+    .pipeline { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin: 16px 0; }
+    .stage {
+      background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 14px;
+      position: relative; transition: all .2s;
+    }
+    .stage.active { border-color: var(--accent); box-shadow: 0 0 0 1px rgba(34,211,238,.25); }
+    .stage.done { border-color: rgba(34,197,94,.45); background: rgba(34,197,94,.05); }
+    .stage.killed { border-color: var(--err); background: rgba(239,68,68,.08); }
+    .stage-num { font-family: var(--mono); font-size: 11px; color: var(--dim); }
+    .stage-name { font-weight: 700; font-size: 14px; margin-top: 4px; font-family: var(--mono); }
+    .stage-status { font-size: 12px; color: var(--muted); margin-top: 6px; }
+    .grid-2 { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 18px; }
+    .bar-row { display: grid; grid-template-columns: 245px 1fr 90px; gap: 10px; align-items: center; margin-bottom: 9px; font-size: 12px; }
+    .bar-track { height: 9px; background: var(--bg); border-radius: 999px; overflow: hidden; border: 1px solid var(--border); }
+    .bar-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, #0891b2, #22d3ee); }
+    .mono { font-family: var(--mono); font-size: 12px; }
+    .log { background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; font-family: var(--mono); font-size: 12px; max-height: 260px; overflow-y: auto; }
+    .log-line { padding: 4px 0; border-bottom: 1px solid rgba(27,40,54,.5); color: var(--muted); }
+    .log-line:last-child { border-bottom: none; }
+    .badge { display: inline-flex; padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; font-family: var(--mono); text-transform: uppercase; }
+    .badge-ok { background: var(--ok-soft); color: var(--ok); border: 1px solid rgba(34,197,94,.3); }
+    .badge-warn { background: var(--warn-soft); color: var(--warn); border: 1px solid rgba(245,158,11,.3); }
+    .badge-err { background: var(--err-soft); color: var(--err); border: 1px solid rgba(239,68,68,.3); }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th { text-align: left; color: var(--dim); font-size: 11px; text-transform: uppercase; letter-spacing: .05em; padding: 10px; border-bottom: 1px solid var(--border); }
+    td { padding: 10px; border-bottom: 1px solid rgba(27,40,54,.6); }
+    footer { border-top: 1px solid var(--border); margin-top: 40px; padding: 24px 0 40px; color: var(--dim); font-size: 13px; }
+    .footer-inner { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+    @media (max-width: 960px) { .hero, .grid-2 { grid-template-columns: 1fr; } .pipeline { grid-template-columns: repeat(2, 1fr); } .kpis { grid-template-columns: repeat(2, 1fr); } .bar-row { grid-template-columns: 165px 1fr 70px; } }
+    @media (max-width: 560px) { .pipeline, .kpis { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <div class="suite-bar">
+    <div class="suite-inner">
+      <span class="suite-label">Enterprise AI Suite</span>
+      <nav class="suite-links" aria-label="Related live demos">
+        <a href="https://tabishsyed777.github.io/agentgate/">AgentGate</a>
+        <a class="active" href="https://tabishsyed777.github.io/agent-relay/">Agent Relay</a>
+        <a href="https://tabishsyed777.github.io/agent-escalation-inbox/">Escalation Inbox</a>
+        <a href="https://tabishsyed777.github.io/shadow-model-gateway/">Shadow Gateway</a>
+        <a href="https://tabishsyed777.github.io/invoice-matchroom/">Invoice Matchroom</a>
+      </nav>
+    </div>
+  </div>
+  <header class="nav">
+    <div class="nav-inner">
+      <div class="brand"><div class="brand-mark">AR</div><span>Agent Relay</span></div>
+      <div class="nav-right">
+        <span class="pill">Temporal · PostgreSQL · FastAPI</span>
+        <a class="btn btn-sm" href="https://github.com/tabishsyed777/agent-relay" target="_blank" rel="noopener">GitHub Repo</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="hero">
+      <div>
+        <div class="eyebrow">Durable Workflow Recovery · Chaos Replay</div>
+        <h1>When systems fail,<br />your business keeps moving.</h1>
+        <p>Simulate killing a worker right after a payment clears but before the order row updates. Watch Temporal retry with the same idempotency key (<code>order:{id}:payment</code>), retrieve the original receipt, and finish with zero duplicate charges.</p>
+        <div class="hero-actions">
+          <button class="btn btn-primary" onclick="runSimulation()">Run Normal Order</button>
+          <button class="btn btn-err" onclick="runCrashWindow()">Force SIGKILL After Charge</button>
+          <a class="btn" href="https://github.com/tabishsyed777/agent-relay/blob/main/docs/chaos-report.md" target="_blank" rel="noopener">Read Chaos Report</a>
+        </div>
+      </div>
+      <div class="notice">
+        <strong>Verified chaos benchmark.</strong> Metrics come directly from <code>docs/chaos-report.md</code> (seed <code>20261222</code>, 100 real SIGKILL worker failures across 11 checkpoints against a mock payment ledger). Concurrent stock reservation edge cases are documented transparently in the README.
+      </div>
+    </section>
+
+    <section class="kpis">
+      <div class="kpi"><div class="kpi-label"><span>Forced worker failures</span><span>seed 20261222</span></div><div class="kpi-val">100</div><div class="kpi-sub">11 instrumented kill points</div></div>
+      <div class="kpi"><div class="kpi-label"><span>Duplicate charges</span><span>critical window</span></div><div class="kpi-val" style="color:var(--ok)">0</div><div class="kpi-sub">PK idempotency in payment_charges</div></div>
+      <div class="kpi"><div class="kpi-label"><span>Unfinished orders</span><span>end state</span></div><div class="kpi-val" style="color:var(--ok)">0</div><div class="kpi-sub">100% completed via retry/resume</div></div>
+      <div class="kpi"><div class="kpi-label"><span>Median recovery</span><span>p95: 6.90s</span></div><div class="kpi-val" style="color:var(--accent)">5.43s</div><div class="kpi-sub">Slowest single recovery: 8.95s</div></div>
+    </section>
+
+    <section class="card">
+      <div class="card-title">
+        <span>Interactive Order Pipeline — <code id="order-id">ORD-2026-4091</code></span>
+        <span class="badge badge-ok" id="sim-status">READY</span>
+      </div>
+      <div class="card-desc">Keyed payment charges ensure retries after a worker crash never bill twice. Click <strong>Force SIGKILL After Charge</strong> to replay the most dangerous failure window.</div>
+      <div class="pipeline" id="pipeline"></div>
+      <div class="log" id="event-log"><div class="log-line">Ready. Choose a normal run or force a worker crash in the payment window.</div></div>
+    </section>
+
+    <section class="grid-2">
+      <div class="card">
+        <div class="card-title">11 Instrumented Kill Checkpoints</div>
+        <div class="card-desc">Median recovery time (seconds) from SIGKILL marker to workflow completion in <code>docs/chaos-report.md</code>.</div>
+        <div id="checkpoint-bars"></div>
+      </div>
+      <div class="card">
+        <div class="card-title">Operator Console (Mock Ledger)</div>
+        <div class="card-desc">Orders that exhaust retries enter <code>NEEDS_ATTENTION</code> and wait for an operator resume signal.</div>
+        <table>
+          <thead><tr><th>Order</th><th>Step</th><th>Charges</th><th>Status</th><th>Action</th></tr></thead>
+          <tbody id="orders-body"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container footer-inner">
+      <span>Agent Relay · Part of the Enterprise AI Infrastructure Suite (Control · Recover · Supervise)</span>
+      <a href="https://github.com/tabishsyed777/agent-relay" target="_blank" rel="noopener">github.com/tabishsyed777/agent-relay</a>
+    </div>
+  </footer>
+
+  <script>
+    const stages = [
+      { id: "validate_order", label: "validate" },
+      { id: "reserve_stock", label: "stock" },
+      { id: "take_payment", label: "payment" },
+      { id: "reconcile_receipt", label: "receipt" },
+      { id: "ship", label: "ship" }
+    ];
+    const checkpoints = [
+      ["reconcile_receipt:done", 11, 6.01, 6.60],
+      ["reconcile_receipt:start", 11, 5.15, 7.10],
+      ["reserve_stock:done", 8, 5.29, 5.76],
+      ["reserve_stock:start", 9, 5.25, 5.90],
+      ["ship:after_complete", 10, 4.83, 5.17],
+      ["ship:start", 7, 4.96, 5.25],
+      ["take_payment:after_charge_before_record", 3, 6.13, 6.32],
+      ["take_payment:after_record", 10, 6.29, 7.24],
+      ["take_payment:before_charge", 2, 5.06, 5.18],
+      ["validate_order:done", 16, 6.02, 8.95],
+      ["validate_order:start", 13, 5.52, 6.23]
+    ];
+    const orders = [
+      { id: "ORD-4088", step: "ship", charges: 1, status: "COMPLETED" },
+      { id: "ORD-4089", step: "take_payment", charges: 1, status: "COMPLETED" },
+      { id: "ORD-4090", step: "reconcile_receipt", charges: 1, status: "NEEDS_ATTENTION" }
+    ];
+    let stageStates = stages.map(() => "");
+    let running = false;
+
+    function renderPipeline() {
+      document.getElementById("pipeline").innerHTML = stages.map((s, i) => `
+        <div class="stage ${stageStates[i]}">
+          <div class="stage-num">STEP ${i+1}</div>
+          <div class="stage-name">${s.label}</div>
+          <div class="stage-status">${stageStates[i] === "done" ? "Committed" : stageStates[i] === "killed" ? "SIGKILL injected" : stageStates[i] === "active" ? "Running..." : "Waiting"}</div>
+        </div>
+      `).join("");
+    }
+    function log(msg, color) {
+      const el = document.getElementById("event-log");
+      const line = document.createElement("div");
+      line.className = "log-line";
+      if (color) line.style.color = color;
+      line.textContent = `[${new Date().toISOString().slice(11,19)}] ${msg}`;
+      el.prepend(line);
+    }
+    function setStatus(text, cls) {
+      const b = document.getElementById("sim-status");
+      b.textContent = text;
+      b.className = `badge ${cls}`;
+    }
+    const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+    async function runSimulation() {
+      if (running) return;
+      running = true;
+      stageStates = stages.map(() => "");
+      document.getElementById("order-id").textContent = `ORD-2026-${Math.floor(4100 + Math.random()*800)}`;
+      setStatus("RUNNING", "badge-warn");
+      for (let i = 0; i < stages.length; i++) {
+        stageStates[i] = "active"; renderPipeline();
+        log(`activity ${stages[i].id} started`);
+        await sleep(360);
+        stageStates[i] = "done"; renderPipeline();
+        log(`activity ${stages[i].id} committed (idempotent)`, "#22c55e");
+      }
+      setStatus("COMPLETED (1 CHARGE)", "badge-ok");
+      running = false;
+    }
+
+    async function runCrashWindow() {
+      if (running) return;
+      running = true;
+      const oid = `ORD-2026-${Math.floor(4100 + Math.random()*800)}`;
+      document.getElementById("order-id").textContent = oid;
+      stageStates = stages.map(() => "");
+      setStatus("RUNNING", "badge-warn");
+      for (let i = 0; i < 2; i++) {
+        stageStates[i] = "active"; renderPipeline(); await sleep(260);
+        stageStates[i] = "done"; renderPipeline();
+        log(`${stages[i].id} committed`);
+      }
+      stageStates[2] = "active"; renderPipeline();
+      log(`take_payment sending key=order:${oid}:payment -> charge committed`);
+      await sleep(380);
+      stageStates[2] = "killed"; renderPipeline();
+      setStatus("WORKER KILLED", "badge-err");
+      log(`SIGKILL at take_payment:after_charge_before_record! Order row not updated yet.`, "#ef4444");
+      await sleep(900);
+      log(`Temporal restarts worker and retries take_payment with SAME key=order:${oid}:payment`, "#22d3ee");
+      stageStates[2] = "active"; renderPipeline();
+      await sleep(520);
+      log(`payment_charges PK hit -> returned original receipt (duplicate charges: 0)`, "#22c55e");
+      stageStates[2] = "done"; renderPipeline();
+      for (let i = 3; i < stages.length; i++) {
+        stageStates[i] = "active"; renderPipeline(); await sleep(300);
+        stageStates[i] = "done"; renderPipeline();
+        log(`${stages[i].id} committed`);
+      }
+      setStatus("RECOVERED · 0 DUPLICATES", "badge-ok");
+      running = false;
+    }
+
+    function resumeOrder(id) {
+      const o = orders.find(x => x.id === id);
+      if (!o || o.status !== "NEEDS_ATTENTION") return;
+      o.status = "COMPLETED";
+      o.step = "ship";
+      log(`Operator sent resume signal to ${id} -> completed without replaying earlier steps`, "#22c55e");
+      renderOrders();
+    }
+
+    function renderOrders() {
+      document.getElementById("orders-body").innerHTML = orders.map(o => `
+        <tr>
+          <td class="mono">${o.id}</td>
+          <td class="mono">${o.step}</td>
+          <td class="mono">${o.charges}</td>
+          <td><span class="badge ${o.status === "COMPLETED" ? "badge-ok" : "badge-warn"}">${o.status}</span></td>
+          <td>${o.status === "NEEDS_ATTENTION" ? `<button class="btn btn-sm btn-warn" onclick="resumeOrder('${o.id}')">Resume</button>` : `<span class="mono" style="color:var(--dim)">—</span>`}</td>
+        </tr>
+      `).join("");
+    }
+
+    document.getElementById("checkpoint-bars").innerHTML = checkpoints.map(([name, trials, med]) => `
+      <div class="bar-row">
+        <span class="mono" title="${trials} trials" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${name}</span>
+        <div class="bar-track"><div class="bar-fill" style="width:${(med / 7.2) * 100}%"></div></div>
+        <span class="mono" style="text-align:right">${med.toFixed(2)}s (${trials})</span>
+      </div>
+    `).join("");
+
+    renderPipeline();
+    renderOrders();
+  </script>
+</body>
+</html>
