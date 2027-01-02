@@ -300,6 +300,13 @@ class PostgresStore:
     def reserve_stock(self, order_id: str, sku: str, quantity: int) -> bool:
         with self.connect() as conn:
             with conn.transaction():
+                # Serialize retries before checking the reservation, including the first insert.
+                order = conn.execute(
+                    "SELECT sku, quantity FROM orders WHERE order_id = %s FOR UPDATE",
+                    (order_id,),
+                ).fetchone()
+                if not order or quantity <= 0 or (order["sku"], order["quantity"]) != (sku, quantity):
+                    raise ValueError("Reservation must match an existing order")
                 existing = conn.execute(
                     "SELECT status FROM stock_reservations WHERE order_id = %s",
                     (order_id,),
@@ -328,7 +335,6 @@ class PostgresStore:
                     """
                     INSERT INTO stock_reservations (order_id, sku, quantity)
                     VALUES (%s, %s, %s)
-                    ON CONFLICT (order_id) DO NOTHING
                     """,
                     (order_id, sku, quantity),
                 )

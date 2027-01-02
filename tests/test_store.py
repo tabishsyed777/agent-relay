@@ -69,3 +69,20 @@ def test_shipment_creation_is_idempotent(dsn: str) -> None:
     first = store.create_shipment("o-ship")
     second = store.create_shipment("o-ship")
     assert first["shipment_id"] == second["shipment_id"]
+
+
+def test_concurrent_reservations(dsn: str) -> None:
+    from concurrent.futures import ThreadPoolExecutor
+
+    import pytest
+
+    store = PostgresStore(dsn)
+    store.seed_stock("SKU-1", 100)
+    store.create_order(make_order("race"))
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        assert all(pool.map(lambda _: store.reserve_stock("race", "SKU-1", 3), range(8)))
+    with store.connect() as conn:
+        row = conn.execute("SELECT available FROM stock WHERE sku = 'SKU-1'").fetchone()
+        assert row["available"] == 97
+    with pytest.raises(ValueError):
+        store.reserve_stock("race", "SKU-1", 2)
