@@ -55,6 +55,8 @@ def create_dashboard_app(
     templates_dir: Path | None = None,
 ) -> FastAPI:
     app = FastAPI(title="Agent Relay dashboard")
+    from .access import OperatorAccess
+    app.add_middleware(OperatorAccess)
     templates = Jinja2Templates(
         directory=str(templates_dir or Path(__file__).with_name("templates"))
     )
@@ -111,7 +113,7 @@ def create_dashboard_app(
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Run the Agent Relay dashboard")
-    parser.add_argument("--host", default="0.0.0.0")
+    parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=int(os.environ.get("PORT", "8080")))
     parser.add_argument("--dsn", default=env("DATABASE_URL", DEFAULT_DATABASE_URL))
     parser.add_argument(
