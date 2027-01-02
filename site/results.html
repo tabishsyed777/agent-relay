@@ -1,0 +1,43 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Agent Relay · Results</title><meta name="description" content="Replay the gap between a successful charge and a saved order. See why a retry needs the original receipt."><link rel="canonical" href="https://tabishsyed777.github.io/agent-relay/results.html"><link rel="stylesheet" href="site.css"></head><body><div class="wrap"><header class="mast"><a class="identity" href="index.html">Agent Relay</a><nav class="menu"><a href="index.html" >Overview</a><a href="workbench.html" >Workbench</a><a href="engineering.html" >Engineering</a><a href="results.html" aria-current="page">Results</a></nav></header><main><h1>Results and reproduction</h1><p class="lede">The recorded worker tests use a mock ledger. Concurrent stock reservations still require separate protection. Keep the local operator console private.</p><section class="kpis reveal" aria-label="Verified benchmark metrics">
+      <div class="card kpi">
+          <div class="kpi-label"><span>Forced worker failures</span><span>seed 20261222</span></div>
+          <div class="kpi-val" style="color:var(--text)"><span >100</span></div>
+          <div class="kpi-sub">11 distinct instrumented checkpoints</div>
+        </div>
+<div class="card kpi">
+          <div class="kpi-label"><span>Duplicate charges</span><span>critical window</span></div>
+          <div class="kpi-val" style="color:var(--ok)"><span >0</span></div>
+          <div class="kpi-sub">PK idempotency on payment_charges</div>
+        </div>
+<div class="card kpi">
+          <div class="kpi-label"><span>Unfinished orders</span><span>end state</span></div>
+          <div class="kpi-val" style="color:var(--ok)"><span >0</span></div>
+          <div class="kpi-sub">100% completed via retry or resume</div>
+        </div>
+<div class="card kpi">
+          <div class="kpi-label"><span>Median recovery time</span><span>p95: 6.90s</span></div>
+          <div class="kpi-val" style="color:var(--accent)"><span >5.43s</span></div>
+          <div class="kpi-sub">Slowest single recovery: 8.95s</div>
+        </div>
+    </section><section id="readiness" class="band reveal">
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-title"><span>Repository report</span><span class="badge badge-acc">Transparent</span></div>
+          <div class="card-desc">Reported test results and remaining deployment work.</div>
+          <div class="kv"><span>Chaos Benchmark</span><code>100/100 completed · 0 duplicates</code></div>
+<div class="kv"><span>Recovery Latency</span><code>5.43s median · 6.90s p95</code></div>
+<div class="kv"><span>Payment System</span><code>Mock ledger (real PSP pending)</code></div>
+<div class="kv"><span>Known Caveat</span><code>Concurrent stock reservation noted</code></div>
+<div class="kv"><span>Console Auth</span><code>Localhost only · auth roadmap</code></div>
+        </div>
+        <div id="quickstart" class="card">
+          <div class="card-title"><span>Run Locally in Minutes</span><span class="badge badge-ok">Self-Hostable</span></div>
+          <div class="card-desc">Check the README for prerequisites. Use a fresh checkout and an isolated environment.</div>
+          <div class="code-box" id="qs-code">git clone https://github.com/tabishsyed777/agent-relay.git
+cd agent-relay
+docker compose up --build -d
+# Or run chaos benchmark:
+AGENT_RELAY_CHAOS=1 pytest tests/test_chaos.py -m chaos -s<button class="copy-btn" onclick="copyCode('qs-code', this)">Copy</button></div>
+        </div>
+      </div>
+    </section><a class="action" href="https://github.com/tabishsyed777/agent-relay#readme">Read setup instructions →</a></main><div class="end"><a href="index.html#founder">Tabish Syed</a><a href="https://github.com/tabishsyed777/agent-relay">GitHub ↗</a></div></div><script>async function copyCode(id,btn){try{await navigator.clipboard.writeText(document.getElementById(id).firstChild.textContent.trim());btn.textContent='Copied'}catch{btn.textContent='Select text to copy'}}</script></body></html>

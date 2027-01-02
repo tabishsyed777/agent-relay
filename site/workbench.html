@@ -1,0 +1,31 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Agent Relay · Workbench</title><meta name="description" content="Replay the gap between a successful charge and a saved order. See why a retry needs the original receipt."><link rel="canonical" href="https://tabishsyed777.github.io/agent-relay/workbench.html"><link rel="stylesheet" href="site.css"></head><body><div class="wrap"><header class="mast"><a class="identity" href="index.html">Agent Relay</a><nav class="menu"><a href="index.html" >Overview</a><a href="workbench.html" aria-current="page">Workbench</a><a href="engineering.html" >Engineering</a><a href="results.html" >Results</a></nav></header><main><h1>Recovery replay</h1><p class="lede">Run the crash sequence. Look for the same payment key before and after recovery, then resume the order waiting for attention.</p><div class="row"><span class="note">Browser simulation · Sample data only · Reload to start over</span><a class="btn" href="workbench.html">Restart demo</a></div><section id="demo" class="band reveal">
+      <div class="section-head">
+        <span class="section-kicker">Interactive Experience</span>
+        
+        <p>Replay the most dangerous crash point in distributed payments—after the charge commits, before the order record updates—and inspect real recovery latencies from docs/chaos-report.md.</p>
+      </div>
+      
+        <div class="card" style="margin-bottom:18px">
+          <div class="card-title"><span>Order Pipeline Replay — <code id="order-id">ORD-2026-4091</code></span><span class="badge badge-ok" id="sim-status">READY</span></div>
+          <div class="card-desc">Every payment uses the deterministic primary key <code>order:{order_id}:payment</code> so retries return the original receipt instead of charging again.</div>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px">
+            <button class="btn btn-primary btn-sm" onclick="runSimulation()">Run Normal Order</button>
+            <button class="btn btn-err btn-sm" onclick="runCrashWindow()">Force SIGKILL After Charge</button>
+          </div>
+          <div class="pipeline" id="pipeline"></div>
+          <div class="log" id="event-log"><div class="log-line">Ready. Run a normal order or inject a real-window SIGKILL failure.</div></div>
+        </div>
+        <div class="grid-2-wide">
+          <div class="card">
+            <div class="card-title">11 Instrumented Kill Checkpoints</div>
+            <div class="card-desc">Median recovery seconds from SIGKILL marker to completion (<code>docs/chaos-report.md</code>).</div>
+            <div id="checkpoint-bars"></div>
+          </div>
+          <div class="card">
+            <div class="card-title">Operator Console (Mock Ledger)</div>
+            <div class="card-desc">Exhausted retries pause at <code>NEEDS_ATTENTION</code> waiting for an explicit resume signal.</div>
+            <table><thead><tr><th>Order</th><th>Step</th><th>Charges</th><th>Status</th><th>Action</th></tr></thead><tbody id="orders-body"></tbody></table>
+          </div>
+        </div>
+        
+    </section><a class="action" href="results.html">Review the evidence →</a></main><div class="end"><a href="index.html#founder">Tabish Syed</a><a href="https://github.com/tabishsyed777/agent-relay">GitHub ↗</a></div></div><script src="demo.js"></script></body></html>
